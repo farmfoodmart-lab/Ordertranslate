@@ -99,7 +99,7 @@
 
       <div class="sidebar-foot">
         <div class="sidebar-user">
-          <span class="user-name">Guess</span>
+          <span class="user-name"></span>
           <button type="button" class="icon-btn logout-btn" aria-label="ล็อกเอ้าท์" title="ล็อกเอ้าท์">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
           </button>
@@ -463,10 +463,10 @@
         <p>ไฟล์: <strong id="delete-import-file-name">—</strong></p>
         <div class="delete-import-summary" id="delete-import-summary"></div>
         <div class="form-grid" id="delete-import-credentials" style="grid-template-columns:1fr">
-          <p>กรุณาเข้าสู่ระบบ Firebase เพื่อลบไฟล์</p>
+          <p>ยืนยันตัวตนด้วยบัญชีที่เข้าสู่ระบบอยู่ เพื่อลบไฟล์</p>
           <label class="field">
-            <span class="req">อีเมล</span>
-            <input id="delete-import-user" type="email" required maxlength="120" autocomplete="username">
+            <span class="req">อีเมลหรือชื่อผู้ใช้</span>
+            <input id="delete-import-user" type="text" required maxlength="120" autocomplete="username">
           </label>
           <label class="field">
             <span class="req">รหัสผ่าน</span>

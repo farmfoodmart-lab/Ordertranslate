@@ -2,7 +2,8 @@
  * @file ตารางประวัติไฟล์นำเข้า และกล่องยืนยันลบไฟล์พร้อมข้อมูลที่เชื่อมโยง
  */
 import { setGlobalStatus } from "../components/notifications.js";
-import { customerDb, firebaseAuth, authStateReady, firebaseInitError, firebaseErrorDetails } from "../core/firebase.js";
+import { customerDb, firebaseInitError, firebaseErrorDetails } from "../core/firebase.js";
+import { getAuthErrorMessage, verifyCredentials } from "../core/auth.js";
 import { estimateValueBytes, groupIntoBatches } from "../core/firestore-batches.js";
 import { settings, persistSettings } from "../core/settings-store.js";
 import { purchaseHistory, persistPurchaseHistory, setPurchaseHistory } from "../core/purchase-store.js";
@@ -239,14 +240,9 @@ export async function openDeleteImportDialog(historyId, button) {
     deleteImportPasswordInput.value = "";
     deleteImportError.hidden = true;
     deleteImportError.textContent = "";
-    // เข้าสู่ระบบแล้วไม่ต้องกรอกซ้ำ (แบบเดียวกับ Procurement)
-    await authStateReady;
-    const isSignedIn = Boolean(firebaseAuth && firebaseAuth.currentUser);
-    deleteImportCredentials.hidden = isSignedIn;
-    deleteImportUserInput.required = !isSignedIn;
-    deleteImportPasswordInput.required = !isSignedIn;
+    // ต้องยืนยันตัวตนซ้ำทุกครั้งก่อนลบ (แบบเดียวกับระบบบัญชี)
     deleteImportDialog.showModal();
-    (isSignedIn ? deleteImportDialog.querySelector("#delete-import-confirm") : deleteImportUserInput).focus();
+    deleteImportUserInput.focus();
   } catch (error) {
     setGlobalStatus(`ตรวจสอบข้อมูลก่อนลบไม่สำเร็จ: ${firebaseErrorDetails(error)}`, true);
   } finally {
@@ -348,23 +344,16 @@ deleteImportForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!pendingDeleteImport) return;
   const { historyId } = pendingDeleteImport;
-  if (!firebaseAuth) {
-    deleteImportError.textContent = "Firebase Authentication ยังไม่พร้อมใช้งาน";
+  try {
+    await verifyCredentials(deleteImportUserInput.value, deleteImportPasswordInput.value);
+  } catch (error) {
+    deleteImportError.textContent = `ยืนยันตัวตนไม่สำเร็จ จึงไม่สามารถลบได้: ${getAuthErrorMessage(error)}`;
     deleteImportError.hidden = false;
+    deleteImportPasswordInput.value = "";
+    deleteImportPasswordInput.focus();
     return;
   }
-  if (!firebaseAuth.currentUser) {
-    try {
-      await firebaseAuth.signInWithEmailAndPassword(deleteImportUserInput.value.trim(), deleteImportPasswordInput.value);
-    } catch (error) {
-      deleteImportError.textContent = `เข้าสู่ระบบไม่สำเร็จ จึงไม่สามารถลบได้ (${error.code || error.message})`;
-      deleteImportError.hidden = false;
-      deleteImportPasswordInput.value = "";
-      deleteImportPasswordInput.focus();
-      return;
-    }
-  }
-  if (!deleteImportDialog.open) return; // ปิดกล่องระหว่างรอเข้าสู่ระบบ = ยกเลิก
+  if (!deleteImportDialog.open) return; // ปิดกล่องระหว่างรอตรวจสอบ = ยกเลิก
   pendingDeleteImport = null;
   deleteImportDialog.close();
   await executeDeleteImport(historyId);

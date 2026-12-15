@@ -1,15 +1,18 @@
 {
-  "version": "1.0.2",
-  "notes": "ปรับข้อความแสดงสถานะให้เหมือนระบบบัญชี",
+  "version": "1.0.3",
+  "notes": "เพิ่มหน้าเข้าสู่ระบบและปุ่มออกจากระบบ",
   "files": [
     "create-shortcut.ps1",
     "logo.ico",
     "logo.svg",
     "ordertranslate.html",
+    "pages/login/login.html",
+    "pages/login/login.js",
     "src/components/app-shell.js",
     "src/components/app-update.js",
     "src/components/notifications.js",
     "src/components/theme.js",
+    "src/core/auth.js",
     "src/core/firebase-config.js",
     "src/core/firebase.js",
     "src/core/firestore-batches.js",
@@ -28,7 +31,7 @@
     "src/styles/main.css",
     "src/utils/date.js",
     "src/utils/format.js",
-    "ติดตั้งทางลัด.bat",
-    "version.json"
+    "version.json",
+    "ติดตั้งทางลัด.bat"
   ]
 }

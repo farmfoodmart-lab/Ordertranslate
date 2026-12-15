@@ -2,6 +2,7 @@
  * @file จุดเริ่มต้นแอป: สลับหน้า และโหลดข้อมูลตอนเปิด
  */
 import { setMenuDrawerOpen } from "./components/app-shell.js";
+import { logOut, protectPage } from "./core/auth.js";
 import { loadSettings } from "./core/settings-store.js";
 import { loadPurchaseHistory } from "./core/purchase-store.js";
 import { loadImportHistory } from "./pages/import-history.js";
@@ -28,6 +29,9 @@ document.querySelectorAll(".nav-button").forEach((button) => {
     }
   });
 });
+
+protectPage();
+document.querySelector(".logout-btn")?.addEventListener("click", () => logOut());
 
 loadSettings();
 renderSettings();
