@@ -187,6 +187,7 @@ body.app {
   font-size: 0.95rem;
   letter-spacing: -0.02em;
 }
+img.brand-mark { display: block; background: none; object-fit: contain; transform: scale(1.14); }
 
 .brand-text {
   display: flex;
