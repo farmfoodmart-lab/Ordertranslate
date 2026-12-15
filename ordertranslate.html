@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6f8">
+  <title>Order Translator — นำเข้าไฟล์และตั้งค่าข้อมูล</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <script src="src/components/theme.js"></script>
+  <link rel="stylesheet" href="src/styles/main.css">
+</head>
+<body class="app">
+  <div class="topbar">
+    <button type="button" class="icon-btn" id="nav-open" aria-label="เปิดเมนู">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <span class="brand brand-compact">
+      <span class="brand-mark" aria-hidden="true">OT</span>
+      <span>Order Translator</span>
+    </span>
+    <div class="topbar-status-wrap" role="status" aria-live="polite">
+      <span id="topbar-firebase-status" class="status-pill topbar-status-pill" data-state="busy">กำลังเชื่อมต่อ...</span>
+      <span id="topbar-status-message" class="topbar-status-message"></span>
+    </div>
+    <div class="topbar-actions">
+      <div class="notification-wrap">
+        <button type="button" class="icon-btn notification-bell" aria-label="การแจ้งเตือนข้อผิดพลาด" aria-expanded="false" aria-controls="notification-panel-topbar" title="การแจ้งเตือนข้อผิดพลาด">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span class="notification-badge" hidden>0</span>
+        </button>
+        <div class="notification-panel" id="notification-panel-topbar" hidden>
+          <div class="notification-panel-head">
+            <strong>การแจ้งเตือนข้อผิดพลาด</strong>
+            <button type="button" class="link-button notification-clear" disabled>ล้างทั้งหมด</button>
+          </div>
+          <ul class="notification-list" role="log" aria-label="รายการข้อผิดพลาด"></ul>
+          <p class="notification-empty">ไม่มีข้อผิดพลาด</p>
+        </div>
+      </div>
+      <button type="button" class="icon-btn" id="theme-toggle-mobile" aria-label="สลับโหมดสว่าง/มืด"></button>
+    </div>
+  </div>
+
+  <aside class="sidebar" id="sidebar" aria-label="เมนูหลัก">
+      <div class="sidebar-head">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">OT</span>
+          <span class="brand-text">
+            <strong>Order Translator</strong>
+            <small>แปลงคำสั่งซื้ออัตโนมัติ</small>
+          </span>
+        </div>
+        <div class="notification-wrap">
+          <button type="button" class="icon-btn notification-bell" aria-label="การแจ้งเตือนข้อผิดพลาด" aria-expanded="false" aria-controls="notification-panel-sidebar" title="การแจ้งเตือนข้อผิดพลาด">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="notification-badge" hidden>0</span>
+          </button>
+          <div class="notification-panel" id="notification-panel-sidebar" hidden>
+            <div class="notification-panel-head">
+              <strong>การแจ้งเตือนข้อผิดพลาด</strong>
+              <button type="button" class="link-button notification-clear" disabled>ล้างทั้งหมด</button>
+            </div>
+            <ul class="notification-list" role="log" aria-label="รายการข้อผิดพลาด"></ul>
+            <p class="notification-empty">ไม่มีข้อผิดพลาด</p>
+          </div>
+        </div>
+        <button type="button" class="icon-btn sidebar-close" id="nav-close" aria-label="ปิดเมนู">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+
+    <nav class="nav-list" id="main-nav" aria-label="เมนูหลัก">
+      <div class="nav-section">
+        <div class="nav-group">เครื่องมือหลัก</div>
+        <button class="nav-button" type="button" data-page="compare-page" aria-current="page">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M5 21h14"/><path d="M5 7h14"/><path d="m5 7-3 7a3 3 0 0 0 6 0z"/><path d="m19 7-3 7a3 3 0 0 0 6 0z"/></svg>
+          <span>เปรียบเทียบคำ</span>
+        </button>
+        <button class="nav-button" type="button" data-page="purchase-history-page">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>
+          <span>ประวัติการซื้อของลูกค้า</span>
+        </button>
+      </div>
+      <div class="nav-section">
+        <div class="nav-group">ข้อมูลและตั้งค่า</div>
+        <button class="nav-button" type="button" data-page="import-page">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M4 16v4h16v-4"/></svg>
+          <span>นำเข้าไฟล์</span>
+        </button>
+        <button class="nav-button" type="button" data-page="settings-page">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+          <span>ตั้งค่าลูกค้า/สินค้า</span>
+        </button>
+      </div>
+    </nav>
+
+      <div class="sidebar-foot">
+        <div class="sidebar-user">
+          <span class="user-name">Guess</span>
+          <button type="button" class="icon-btn logout-btn" aria-label="ล็อกเอ้าท์" title="ล็อกเอ้าท์">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </button>
+        </div>
+        <div class="sidebar-status-row">
+          <span class="sidebar-status-text" id="sidebar-status-message"></span>
+          <button type="button" id="theme-toggle" class="icon-btn" aria-pressed="false"></button>
+        </div>
+        <div class="sidebar-version">
+          <span class="app-version">V 1.0.0</span>
+          <button class="icon-btn update-check" id="update-version" type="button" disabled title="ยังไม่ได้ตั้งค่าแหล่งอัปเดต" aria-label="อัปเดตเวอร์ชัน">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4.5h-4.5"/></svg>
+          </button>
+        </div>
+      </div>
+  </aside>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+  <main id="main-content">
+    <section class="page" id="import-page" hidden>
+      <div class="page-head">
+        <div>
+          <span class="eyebrow">ORDER TRANSLATOR</span>
+          <h2>นำเข้าไฟล์</h2>
+          <p class="page-sub">เลือกไฟล์ Excel เพื่อตรวจสอบตัวอย่าง แล้วกดบันทึกข้อมูลที่ต้องการลง Firestore</p>
+        </div>
+      </div>
+
+      <section class="card stack" aria-label="นำเข้าข้อมูลจาก Excel">
+        <label class="field" style="max-width:360px">
+          <span>ประเภทไฟล์</span>
+          <select id="import-type">
+            <option value="customers">ชื่อลูกค้า</option>
+            <option value="products">สินค้า</option>
+            <option value="purchase-history">ประวัติการซื้อขาย (R06.101)</option>
+          </select>
+        </label>
+
+        <div id="import-cheat-sheet" class="prototype-note" aria-live="polite"></div>
+
+        <label class="file-dropzone" id="import-dropzone" for="import-file" tabindex="0">
+          <input id="import-file" class="file-input" type="file" accept=".xlsx,.xls">
+          <span class="file-drop-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m7 9.5 5 5 5-5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
+          </span>
+          <span class="file-drop-copy">
+            <strong id="import-file-name" aria-live="polite">ลากไฟล์ Excel มาวางที่นี่</strong>
+            <span>หรือคลิกเพื่อเลือกไฟล์ · รองรับ .xlsx และ .xls</span>
+          </span>
+          <span class="file-drop-browse">เลือกไฟล์</span>
+        </label>
+
+        <div class="form-actions" style="margin-top:0">
+          <button class="secondary" id="read-file" type="button" disabled>อ่านไฟล์และแสดงตัวอย่าง</button>
+          <button id="save-import" type="button" hidden disabled>บันทึกรายชื่อลูกค้าและประวัติ</button>
+        </div>
+        <p class="prototype-note">Firestore จะเก็บเฉพาะชื่อไฟล์ ประเภท วันที่นำเข้า และข้อมูลที่เชื่อมโยง ไม่เก็บไฟล์ Excel ต้นฉบับ; การลบไฟล์จะลบข้อมูลที่เชื่อมโยงทั้งหมด (ลูกค้าและประวัติการซื้อที่เกี่ยวข้อง) และต้องยืนยันด้วยชื่อผู้ใช้และรหัสผู้ใช้ก่อนลบ</p>
+
+        <section id="preview-section" hidden aria-label="ตัวอย่างข้อมูลจากไฟล์">
+          <div class="section-head" style="margin-top:8px">
+            <h3 id="preview-title">ตัวอย่างข้อมูล</h3>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead id="preview-head"></thead>
+              <tbody id="preview-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <div class="section-head">
+        <h3 id="import-history-heading">ประวัติไฟล์นำเข้า</h3>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">ชื่อไฟล์</th>
+              <th scope="col">ประเภท</th>
+              <th scope="col">วันที่นำเข้า</th>
+              <th scope="col">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="import-history-body">
+            <tr><td class="empty-row" colspan="4">กำลังโหลดประวัติ...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="page" id="settings-page" hidden>
+      <div class="page-head">
+        <div>
+          <span class="eyebrow">SETTINGS</span>
+          <h2>ตั้งค่าลูกค้า/สินค้า</h2>
+          <p class="page-sub">เพิ่มและจัดการรายชื่อลูกค้า สินค้า และตารางเทียบสินค้าสำหรับต้นแบบนี้</p>
+        </div>
+      </div>
+      <div class="settings-grid stack-gap">
+        <section aria-labelledby="customers-heading">
+          <form id="customer-form" class="card" autocomplete="off">
+            <div class="form-title">
+              <h3 id="customers-heading">ลูกค้า</h3>
+            </div>
+            <div class="form-grid">
+              <label class="field">
+                <span class="req">รหัสลูกค้า</span>
+                <input name="code" required maxlength="60" placeholder="เช่น C001" autocomplete="off">
+              </label>
+              <label class="field span-2">
+                <span class="req">ชื่อลูกค้า</span>
+                <input name="name" required maxlength="120" placeholder="ชื่อลูกค้า" autocomplete="off">
+              </label>
+            </div>
+            <div class="form-actions">
+              <button type="submit">เพิ่มลูกค้า</button>
+            </div>
+          </form>
+
+          <div class="section-head">
+            <h3>รายชื่อลูกค้า</h3>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>รหัส</th><th>ชื่อ</th><th>เทียบสินค้า</th><th>จัดการ</th></tr></thead>
+              <tbody id="customers-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section aria-labelledby="products-heading">
+          <form id="product-form" class="card" autocomplete="off">
+            <div class="form-title">
+              <h3 id="products-heading">สินค้า</h3>
+            </div>
+            <div class="form-grid">
+              <label class="field">
+                <span class="req">รหัสสินค้า</span>
+                <input name="code" required maxlength="60" placeholder="เช่น P001" autocomplete="off">
+              </label>
+              <label class="field span-2">
+                <span class="req">ชื่อสินค้า</span>
+                <input name="name" required maxlength="120" placeholder="ชื่อสินค้า" autocomplete="off">
+              </label>
+              <label class="field">
+                <span>หน่วย</span>
+                <input name="unit" maxlength="40" placeholder="เช่น ชิ้น, กล่อง" autocomplete="off">
+              </label>
+              <label class="field">
+                <span class="req">ราคา</span>
+                <input name="price" type="number" min="0" step="0.01" value="0" required>
+              </label>
+              <label class="field span-all" for="related-product-codes">
+                <span>สินค้า (เลือกได้หลายรายการ)</span>
+                <select id="related-product-codes" name="relatedProductCodes" multiple size="4" aria-describedby="related-products-hint"></select>
+                <span class="hint-text" id="related-products-hint">กด Ctrl ค้างไว้เพื่อเลือกหลายรายการ</span>
+              </label>
+            </div>
+            <div class="form-actions">
+              <button type="submit">เพิ่มสินค้า</button>
+            </div>
+          </form>
+
+          <div class="section-head">
+            <h3>รายการสินค้า</h3>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>รหัส</th><th>ชื่อ</th><th>สินค้า</th><th>หน่วย</th><th>ราคา</th><th>จัดการ</th></tr></thead>
+              <tbody id="products-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="page" id="compare-page">
+      <div class="page-head">
+        <div>
+          <span class="eyebrow">WORD COMPARATOR</span>
+          <h2>เปรียบเทียบคำ</h2>
+          <p class="page-sub">เลือกลูกค้าแล้วพิมพ์ข้อความคำสั่งซื้อ เพื่อแปลงเป็นรายการสินค้าร้านโดยอัตโนมัติ</p>
+        </div>
+      </div>
+
+      <section class="card" aria-label="เครื่องมือเปรียบเทียบคำ">
+        <div class="customer-field field">
+          <label for="customer-select">ชื่อลูกค้า</label>
+          <div class="combobox">
+            <input id="customer-select" autocomplete="off" placeholder="พิมพ์เพื่อค้นหาหรือเลือกลูกค้า" aria-describedby="customer-select-hint" aria-controls="customer-options-menu" aria-expanded="false">
+            <div class="combobox-list" id="customer-options-menu" role="listbox" hidden></div>
+          </div>
+          <span class="hint-text" id="customer-select-hint">รายชื่อมาจากเมนูตั้งค่าลูกค้า/สินค้า</span>
+        </div>
+
+        <div class="fields">
+          <div class="field">
+            <label for="first-word">คำค้นหา</label>
+            <textarea id="first-word" placeholder="พิมพ์ข้อความแรกที่นี่" spellcheck="false"></textarea>
+          </div>
+          <div class="field">
+            <label for="second-word">สินค้า</label>
+            <textarea id="second-word" placeholder="แสดงคำที่แปลงอัตโนมัติ" spellcheck="false" readonly></textarea>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button class="secondary clear-button" id="clear-button" type="button">ล้างข้อมูล</button>
+        </div>
+        <p class="input-error" id="input-error" role="alert" hidden></p>
+      </section>
+    </section>
+
+    <section class="page" id="purchase-history-page" hidden>
+      <div class="page-head">
+        <div>
+          <span class="eyebrow">PURCHASE HISTORY</span>
+          <h2>ประวัติการซื้อของลูกค้า</h2>
+          <p class="page-sub">ดู ค้นหา และบันทึกรายการสั่งซื้อแยกตามลูกค้า หรือนำเข้าจากไฟล์ Excel ในเมนูนำเข้าไฟล์</p>
+        </div>
+      </div>
+
+      <div class="cards" aria-label="สรุปประวัติการซื้อ">
+        <div class="stat">
+          <div class="muted">รายการที่แสดง</div>
+          <div class="stat-value" id="history-stat-count">0</div>
+          <div class="stat-sub" id="history-stat-total-sub">จากทั้งหมด 0 รายการ</div>
+        </div>
+        <div class="stat">
+          <div class="muted">ลูกค้าที่มีประวัติ</div>
+          <div class="stat-value" id="history-stat-customers">0</div>
+          <div class="stat-sub">ราย</div>
+        </div>
+        <div class="stat">
+          <div class="muted">จำนวนสินค้ารวม</div>
+          <div class="stat-value" id="history-stat-qty">0</div>
+          <div class="stat-sub">ตามตัวกรอง</div>
+        </div>
+      </div>
+
+      <div class="filter-bar" aria-label="กรองประวัติการซื้อ">
+        <label>
+          <span>ลูกค้า</span>
+          <select id="history-customer-filter">
+            <option value="">ลูกค้าทั้งหมด</option>
+          </select>
+        </label>
+        <label class="grow">
+          <span>ค้นหา (ลูกค้า / บาร์โค้ด / สินค้า)</span>
+          <span class="search-input">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="history-search-input" placeholder="พิมพ์ชื่อลูกค้า, บาร์โค้ด หรือสินค้า">
+          </span>
+        </label>
+        <label>
+          <span>เดือน</span>
+          <select id="history-month-filter">
+            <option value="">ทุกเดือน</option>
+          </select>
+        </label>
+        <label>
+          <span>ตั้งแต่วันที่</span>
+          <input type="date" id="history-date-from">
+        </label>
+        <label>
+          <span>ถึงวันที่</span>
+          <input type="date" id="history-date-to">
+        </label>
+        <div class="bar-end">
+          <button type="button" class="secondary" id="history-filter-clear">ล้างตัวกรอง</button>
+        </div>
+      </div>
+
+      <details class="card" id="purchase-history-add-card">
+        <summary class="card-summary">
+          <h3>+ เพิ่มประวัติการซื้อของลูกค้า</h3>
+        </summary>
+        <form id="purchase-history-form" autocomplete="off">
+          <div class="form-grid">
+            <label class="field">
+              <span class="req">วันที่</span>
+              <input type="date" name="date" id="purchase-date-input" required>
+            </label>
+            <label class="field span-2">
+              <span class="req">ชื่อลูกค้า</span>
+              <input type="text" name="customerName" list="purchase-customer-list" required maxlength="120" placeholder="เลือกหรือพิมพ์ชื่อลูกค้า">
+              <datalist id="purchase-customer-list"></datalist>
+            </label>
+            <label class="field span-2">
+              <span>บาร์โค้ด</span>
+              <input type="text" name="barcode" maxlength="64" placeholder="เช่น 8850000000000">
+            </label>
+            <label class="field span-2">
+              <span class="req">สินค้า / รายการ</span>
+              <input type="text" name="productName" list="purchase-product-list" required maxlength="160" placeholder="เลือกหรือพิมพ์ชื่อสินค้า">
+              <datalist id="purchase-product-list"></datalist>
+            </label>
+            <label class="field">
+              <span>จำนวน</span>
+              <input type="number" name="quantity" min="0" step="any" value="1">
+            </label>
+            <label class="field">
+              <span>หน่วย</span>
+              <input type="text" name="unit" maxlength="40" placeholder="เช่น ชิ้น, กล่อง">
+            </label>
+          </div>
+          <div class="form-actions">
+            <button type="submit">บันทึกรายการ</button>
+          </div>
+        </form>
+      </details>
+
+      <div class="section-head" style="margin-top:8px">
+        <h3>รายการซื้อขาย <span class="badge accent" id="purchase-history-badge">0 รายการ</span></h3>
+      </div>
+      <div class="table-wrap">
+        <table id="purchase-history-table">
+          <thead>
+            <tr>
+              <th>วันที่</th>
+              <th>ชื่อลูกค้า</th>
+              <th>บาร์โค้ด</th>
+              <th>สินค้า / รายการ</th>
+              <th class="right">จำนวน</th>
+              <th>หน่วย</th>
+              <th>จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="purchase-history-body">
+            <tr><td class="empty-row" colspan="7">ยังไม่มีประวัติการซื้อของลูกค้า</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="compare-product-dialog" id="compare-product-dialog">
+    <div class="compare-product-dialog-header">
+      <h2 id="compare-product-dialog-title">เทียบสินค้า</h2>
+      <button class="secondary" type="button" id="compare-product-dialog-close" style="min-height:32px;padding:3px 12px;font-size:0.84rem">ปิด</button>
+    </div>
+    <div class="compare-product-dialog-body">
+      <div class="table-wrap">
+        <table id="compare-product-table">
+          <thead><tr><th>สินค้าลูกค้า</th><th>สินค้าร้าน</th></tr></thead>
+        </table>
+      </div>
+      <div class="compare-product-dialog-actions">
+        <button type="button" class="compare-customer-add" id="add-customer-compare-button">+ เพิ่มสินค้าลูกค้า</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="delete-import-dialog" id="delete-import-dialog" aria-labelledby="delete-import-title">
+    <form id="delete-import-form" autocomplete="off">
+      <div class="delete-import-dialog-header">
+        <h2 id="delete-import-title">ลบไฟล์ที่นำเข้า</h2>
+      </div>
+      <div class="delete-import-dialog-body">
+        <p>ไฟล์: <strong id="delete-import-file-name">—</strong></p>
+        <div class="delete-import-summary" id="delete-import-summary"></div>
+        <div class="form-grid" id="delete-import-credentials" style="grid-template-columns:1fr">
+          <p>กรุณาเข้าสู่ระบบ Firebase เพื่อลบไฟล์</p>
+          <label class="field">
+            <span class="req">อีเมล</span>
+            <input id="delete-import-user" type="email" required maxlength="120" autocomplete="username">
+          </label>
+          <label class="field">
+            <span class="req">รหัสผ่าน</span>
+            <input id="delete-import-password" type="password" required maxlength="120" autocomplete="current-password">
+          </label>
+        </div>
+        <p class="input-error" id="delete-import-error" role="alert" hidden></p>
+        <div class="form-actions">
+          <button type="button" class="secondary" id="delete-import-cancel">ยกเลิก</button>
+          <button type="submit" class="danger" id="delete-import-confirm">ยืนยันลบไฟล์และข้อมูลที่เชื่อมโยง</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="delete-import-dialog" id="update-dialog" aria-labelledby="update-title">
+    <div class="delete-import-dialog-header">
+      <h2 id="update-title">มีเวอร์ชันใหม่</h2>
+    </div>
+    <div class="delete-import-dialog-body">
+      <p id="update-summary"></p>
+      <div class="form-actions">
+        <button type="button" class="secondary" id="update-dismiss">ไว้ทีหลัง</button>
+        <button type="button" id="update-apply">อัปเดตเลย</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="src/core/firebase-config.js"></script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
