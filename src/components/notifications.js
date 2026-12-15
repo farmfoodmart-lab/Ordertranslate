@@ -118,10 +118,11 @@ export function setGlobalStatus(message, isError) {
     if (isError) topbarStatusMessage.dataset.error = "true";
     else delete topbarStatusMessage.dataset.error;
   }
-  if (sidebarStatusMessage) {
-    sidebarStatusMessage.textContent = message || "—";
-    if (isError) sidebarStatusMessage.dataset.error = "true";
-    else delete sidebarStatusMessage.dataset.error;
+  if (sidebarStatusMessage && message) {
+    sidebarStatusMessage.textContent = message;
+    sidebarStatusMessage.title = message;
+    // สีจุดสถานะแบบระบบบัญชี: busy = เหลือง, ok = เขียว, error = แดง
+    sidebarStatusMessage.dataset.state = isError ? "error" : /กำลัง/.test(message) ? "busy" : "ok";
   }
   if (isError) addErrorNotification(message);
 }

@@ -167,7 +167,7 @@ export async function loadCloudCustomers() {
       setGlobalStatus(`โหลดรายชื่อจาก Firebase แล้ว แต่บันทึกสำเนาในเบราว์เซอร์ไม่สำเร็จ`, true);
     }
   } catch (error) {
-    applyPillState("เชื่อมต่อออฟไลน์", "error");
+    applyPillState("ออฟไลน์ · แสดงข้อมูลที่บันทึกไว้ในเครื่อง", "error");
     setGlobalStatus(`โหลดรายชื่อลูกค้าจาก Firebase ไม่สำเร็จ: ${firebaseErrorDetails(error)}`, true);
   }
 }
