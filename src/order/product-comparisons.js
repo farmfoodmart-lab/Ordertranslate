@@ -63,3 +63,42 @@ export function addPurchasedProducts(groups, rows) {
     .map(([name]) => ({ customerProduct: "", storeProducts: [name] }));
   return { groups: [...filled, ...added], addedCount: added.length };
 }
+
+/**
+ * แปลงข้อความออเดอร์เป็นชื่อสินค้า ทีละบรรทัด คืน "" เมื่อไม่มีอะไรเปลี่ยน
+ * บรรทัดที่ไม่มีคำตรงเต็ม ๆ จะเทียบคำที่พิมพ์ไม่ครบกับคำของลูกค้า (ขึ้นต้นตรง ≥2 ตัว หรืออยู่กลางคำ ≥3 ตัว)
+ */
+export function translateText(text, rawComparisons) {
+  const replacements = new Map();
+  const customerWords = [];
+  for (const group of normalizeProductComparisons(rawComparisons, [])) {
+    const customerName = group.customerProduct.trim().normalize("NFC");
+    const storeNames = group.storeProducts.map((value) => value.trim()).filter(Boolean);
+    if (!customerName || storeNames.length === 0) continue;
+
+    customerWords.push([customerName, storeNames.join("\n")]);
+    replacements.set(customerName, storeNames.join("\n"));
+    for (const storeName of storeNames) replacements.set(storeName.normalize("NFC"), customerName);
+  }
+  if (replacements.size === 0) return "";
+
+  const exact = new RegExp(Array.from(replacements.keys())
+    .sort((left, right) => right.length - left.length)
+    .map((source) => source.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|"), "g");
+
+  const partial = (word) => {
+    if (word.length < 2) return word;
+    let found = customerWords.filter(([name]) => name.startsWith(word));
+    if (found.length === 0 && word.length >= 3) found = customerWords.filter(([name]) => name.includes(word));
+    return found.length ? [...new Set(found.map(([, stores]) => stores))].join("\n") : word;
+  };
+
+  const normalizedText = text.normalize("NFC");
+  const translated = normalizedText.split("\n").map((line) => {
+    const result = line.replace(exact, (match) => replacements.get(match) ?? match);
+    // ตัวเลขและเครื่องหมายคั่นคำ เช่น "หมูบ2โล" เทียบเฉพาะส่วน "หมูบ"
+    return result !== line ? result : line.replace(/[^\s\d,.+*\/()=:-]+/g, partial);
+  }).join("\n");
+  return translated === normalizedText ? "" : translated;
+}

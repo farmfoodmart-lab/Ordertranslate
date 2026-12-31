@@ -1649,3 +1649,8 @@ kbd {
 .table-tools { max-width: 260px; }
 .sidebar:has(.nav-button[data-page="purchase-history-page"][hidden]) .new-entry-button { display: none; }
 @media (max-width: 640px) { .brand-compact span { display: none; } }
+
+#first-word:disabled {
+  background: var(--surface-2);
+  cursor: not-allowed;
+}

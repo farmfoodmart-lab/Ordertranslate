@@ -141,6 +141,7 @@ function showMenusFor(user) {
   document.querySelectorAll(".nav-button").forEach((button) => {
     button.hidden = !user && button.dataset.page !== GUEST_PAGE_ID;
   });
+  document.querySelector("#open-compare-product-button").hidden = !user; // Guest ไม่มีปุ่มเทียบสินค้า
   // ซ่อนกลุ่มเมนูที่ไม่เหลือปุ่มให้เห็น
   document.querySelectorAll(".nav-section").forEach((section) => {
     section.hidden = !section.querySelector(".nav-button:not([hidden])");
