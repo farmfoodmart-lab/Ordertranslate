@@ -1,7 +1,8 @@
 /**
  * @file การเข้าสู่ระบบ / ออกจากระบบ (Firebase Authentication แบบเดียวกับระบบบัญชี)
  *
- * หน้าโปรแกรมต้องมีผู้ใช้ที่ล็อกอินอยู่ ถ้าไม่มี จะถูกส่งไปหน้า pages/login/login.html
+ * หน้าโปรแกรมเปิดแบบ Guest ได้ทันทีโดยไม่ต้องล็อกอิน แต่ Guest เห็นเฉพาะเมนู "เปรียบเทียบคำ"
+ * ปุ่มมุมล่างของเมนู: Guest = ไปหน้าเข้าสู่ระบบ · ล็อกอินอยู่ = ออกจากระบบ
  *
  * วิธีเข้าสู่ระบบที่รองรับ
  * - อีเมล + รหัสผ่าน
@@ -81,17 +82,20 @@ export async function sendPasswordReset(identifier) {
 }
 
 /**
- * ตรวจชื่อผู้ใช้ (หรืออีเมล) และรหัสผ่านของผู้ใช้ที่เข้าสู่ระบบอยู่ กับ Firebase (ไม่เปลี่ยนผู้ใช้)
- * ใช้ยืนยันตัวตนซ้ำก่อนทำงานสำคัญ เช่น ลบไฟล์ที่นำเข้า
+ * SHA-256 ของ "ชื่อผู้ใช้:รหัสผ่าน" สำหรับยืนยันก่อนลบไฟล์ที่นำเข้า (ใช้ชุดเดียวกันทุกบัญชี รวมถึงบัญชี Google)
+ * shortcut: ตรวจในเบราว์เซอร์ กันลบพลาดได้ แต่ไม่ใช่การป้องกันผู้ไม่หวังดี (สิทธิ์จริงคุมด้วย Firestore rules)
  */
+const DELETE_CREDENTIAL_HASH = "fa3e4ce2030aeb6d1853e3c908e2165754af9f2cf04864dbe5f7592ff1823440";
+
+/** ตรวจชื่อผู้ใช้และรหัสผ่านสำหรับลบไฟล์ที่นำเข้า (ต้องเข้าสู่ระบบอยู่) */
 export async function verifyCredentials(identifier, password) {
-  const user = requireAuth().currentUser;
-  if (!user) throw Object.assign(new Error("ยังไม่ได้เข้าสู่ระบบ"), { code: "app/not-signed-in" });
-  const email = toLoginEmail(identifier);
-  if (email !== String(user.email || "").toLowerCase()) {
-    throw Object.assign(new Error("ต้องใช้ชื่อผู้ใช้ของบัญชีที่เข้าสู่ระบบอยู่"), { code: "app/user-mismatch" });
+  if (!requireAuth().currentUser) throw Object.assign(new Error("ยังไม่ได้เข้าสู่ระบบ"), { code: "app/not-signed-in" });
+  const text = `${String(identifier || "").trim().toLowerCase()}:${password}`;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  if (hex !== DELETE_CREDENTIAL_HASH) {
+    throw Object.assign(new Error("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง"), { code: "app/delete-credential" });
   }
-  await user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(email, password));
 }
 
 /** ข้อความภาษาไทยของรหัสข้อผิดพลาดจาก Firebase Auth */
@@ -117,26 +121,52 @@ export function getAuthErrorMessage(error) {
   return `เข้าสู่ระบบไม่สำเร็จ: ${(error && error.message) || error}`;
 }
 
-/** ออกจากระบบ แล้วกลับไปหน้าเข้าสู่ระบบ */
+/** ชื่อที่แสดงเมื่อใช้งานแบบไม่ล็อกอิน */
+export const GUEST_NAME = "Guest";
+
+/** ออกจากระบบ (ถ้าล็อกอินอยู่) แล้วไปหน้าเข้าสู่ระบบ */
 export async function logOut() {
   try {
     if (firebaseAuth) await firebaseAuth.signOut();
   } finally {
-    location.replace(LOGIN_PAGE_URL);
+    location.assign(LOGIN_PAGE_URL);
   }
 }
 
-/**
- * ใช้ในหน้าโปรแกรม: แสดงชื่อผู้ใช้ที่มุมล่างของเมนู และพาไปหน้าเข้าสู่ระบบเมื่อไม่มีผู้ใช้
- * (รวมถึงกรณีออกจากระบบจากอีกแท็บ)
- */
-export function protectPage() {
-  if (!firebaseAuth) return; // โหลด Firebase ไม่ได้ (ออฟไลน์): ให้ใช้ข้อมูลในเครื่องต่อได้
-  authStateReady.then(() => {
-    firebaseAuth.onAuthStateChanged((user) => {
-      const userNameElement = document.querySelector(".user-name");
-      if (userNameElement) userNameElement.textContent = getUserDisplayName(user);
-      if (!user) location.replace(LOGIN_PAGE_URL);
-    });
+/** หน้าเดียวที่ Guest ใช้ได้ */
+const GUEST_PAGE_ID = "compare-page";
+
+/** Guest เห็นเฉพาะเมนู "เปรียบเทียบคำ" · ล็อกอินแล้วเห็นทุกเมนู */
+function showMenusFor(user) {
+  document.querySelectorAll(".nav-button").forEach((button) => {
+    button.hidden = !user && button.dataset.page !== GUEST_PAGE_ID;
   });
+  // ซ่อนกลุ่มเมนูที่ไม่เหลือปุ่มให้เห็น
+  document.querySelectorAll(".nav-section").forEach((section) => {
+    section.hidden = !section.querySelector(".nav-button:not([hidden])");
+  });
+  const currentPage = document.querySelector(".page:not([hidden])");
+  if (!user && currentPage && currentPage.id !== GUEST_PAGE_ID) {
+    document.querySelector(`.nav-button[data-page="${GUEST_PAGE_ID}"]`)?.click();
+  }
+}
+
+/** แสดงชื่อผู้ใช้ (หรือ Guest) ที่มุมล่างของเมนู และเปลี่ยนคำอธิบายปุ่มให้ตรงกับสถานะ */
+function showSignedInUser(user) {
+  showMenusFor(user);
+  const userNameElement = document.querySelector(".user-name");
+  if (userNameElement) userNameElement.textContent = user ? getUserDisplayName(user) : GUEST_NAME;
+  const logoutButton = document.querySelector(".logout-btn");
+  if (logoutButton) {
+    const label = user ? "ออกจากระบบ" : "เข้าสู่ระบบ";
+    logoutButton.title = label;
+    logoutButton.setAttribute("aria-label", label);
+  }
+}
+
+/** ใช้ในหน้าโปรแกรม: ติดตามสถานะผู้ใช้ตลอดอายุหน้า (ไม่บังคับล็อกอิน เปิดแบบ Guest ได้) */
+export function trackSignedInUser() {
+  showSignedInUser(null);
+  if (!firebaseAuth) return; // โหลด Firebase ไม่ได้ (ออฟไลน์): ใช้งานแบบ Guest ต่อได้
+  authStateReady.then(() => firebaseAuth.onAuthStateChanged(showSignedInUser));
 }

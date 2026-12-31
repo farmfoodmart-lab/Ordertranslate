@@ -88,11 +88,6 @@ export function renderSheet(workbook, sheetName) {
 
     const file = fileInput.files[0];
     importedPurchaseRows = parsePurchaseHistoryRows(rows, file ? file.name : "");
-    if (importedPurchaseRows.length > 0) {
-      addPurchaseHistoryRows(importedPurchaseRows).then((saved) => {
-        if (saved) renderPurchaseHistoryPage();
-      });
-    }
   } else {
     columnCount = rows.reduce((count, row) => Math.max(count, row.length), 0);
     headerRow = rows[0] || [];
@@ -398,6 +393,13 @@ export async function saveImportToFirebase() {
     if (isCustomerImport && operations.length > 500) {
       throw new Error("จำนวนรายการเกิน 499 ลูกค้า ไม่สามารถจัดเรียงและบันทึกในครั้งเดียวได้");
     }
+    // บันทึกแถวประวัติการซื้อก่อนบันทึกชื่อไฟล์ ถ้าไม่สำเร็จจะไม่มีไฟล์ค้างในประวัติ และกดบันทึกซ้ำได้
+    // (addPurchaseHistoryRows แจ้งสาเหตุที่ไม่สำเร็จเองแล้ว)
+    if (isPurchaseHistoryImport && importedPurchaseRows.length > 0) {
+      if (!(await addPurchaseHistoryRows(importedPurchaseRows))) return;
+      renderPurchaseHistoryPage();
+    }
+
     const operationBatches = groupIntoBatches(
       operations,
       (operation) => estimateValueBytes(operation.data) + 256
@@ -421,12 +423,7 @@ export async function saveImportToFirebase() {
     }
     let purchaseSummary = "";
     if (isPurchaseHistoryImport && importedPurchaseRows.length > 0) {
-      if (await addPurchaseHistoryRows(importedPurchaseRows)) {
-        renderPurchaseHistoryPage();
-        purchaseSummary = ` และเพิ่มประวัติการซื้อของลูกค้า ${importedPurchaseRows.length} รายการแล้ว.`;
-      } else {
-        purchaseSummary = " (บันทึกประวัติการซื้อในเบราว์เซอร์ไม่สำเร็จ)";
-      }
+      purchaseSummary = ` และเพิ่มประวัติการซื้อของลูกค้า ${importedPurchaseRows.length} รายการแล้ว.`;
     } else if (isPurchaseHistoryImport) {
       purchaseSummary = " (แปลงประวัติการซื้อจากไฟล์นี้ไม่ได้: ไม่พบรายการที่ใช้งานได้)";
     }

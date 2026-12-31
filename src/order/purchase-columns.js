@@ -101,7 +101,8 @@ export function parsePurchaseHistoryRows(rows, fileName) {
     const dateValue = dateCol >= 0 ? toDateOnly(row[dateCol]) : "";
     const amountCellValue = amountCol >= 0 ? row[amountCol] : "";
     records.push({
-      id: `ph_${rowIndex}_${dateValue}|${productName}`,
+      // มีชื่อไฟล์ด้วย: ไฟล์คนละไฟล์ที่แถว/วันที่/สินค้าตรงกัน ต้องไม่ถูกมองเป็นแถวซ้ำแล้วข้ามไป
+      id: `ph_${fileName}_${rowIndex}_${dateValue}|${productName}`,
       date: dateValue,
       customerName: customerName || "ไม่ระบุลูกค้า",
       productName: productName || "—",

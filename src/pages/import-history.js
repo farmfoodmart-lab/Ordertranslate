@@ -6,11 +6,12 @@ import { customerDb, firebaseInitError, firebaseErrorDetails } from "../core/fir
 import { getAuthErrorMessage, verifyCredentials } from "../core/auth.js";
 import { estimateValueBytes, groupIntoBatches } from "../core/firestore-batches.js";
 import { settings, persistSettings } from "../core/settings-store.js";
-import { purchaseHistory, persistPurchaseHistory, setPurchaseHistory } from "../core/purchase-store.js";
+import { purchaseHistory, loadPurchaseHistory, persistPurchaseHistory, setPurchaseHistory } from "../core/purchase-store.js";
 import { customerUsageStorageKey, getCustomerUsageCounts, customerNameKey } from "../order/customers.js";
 import { renderProductOptions, renderSettings } from "./settings-page.js";
 import { renderCustomerOptions } from "./compare-page.js";
 import { renderPurchaseHistoryPage } from "./purchase-history-page.js";
+import { groupOrphanPurchases } from "../order/orphan-purchases.js";
 
 export const importHistoryBody = document.querySelector("#import-history-body");
 
@@ -62,6 +63,103 @@ export function renderImportHistory(documents) {
   }
 }
 
+/** รายการในประวัติไฟล์ล่าสุด และกลุ่มประวัติการซื้อที่ไม่มีไฟล์ */
+let latestHistoryDocuments = [];
+let orphanGroups = [];
+
+/** ต่อท้ายตารางด้วยประวัติการซื้อที่ไม่มีบันทึกชื่อไฟล์ เพื่อให้ลบได้ */
+async function renderOrphanPurchases() {
+  const waitingRow = document.createElement("tr");
+  waitingRow.dataset.orphanRow = "";
+  const waitingCell = document.createElement("td");
+  waitingCell.className = "empty-row";
+  waitingCell.colSpan = 4;
+  waitingCell.textContent = "กำลังโหลดประวัติการซื้อ รายการที่ลบได้จะขึ้นตรงนี้ (ข้อมูลมากอาจใช้เวลาหลายนาที)";
+  waitingRow.append(waitingCell);
+  importHistoryBody.append(waitingRow);
+  try {
+    await loadPurchaseHistory();
+    const documents = latestHistoryDocuments;
+    const linkedIds = new Set();
+    const listedNames = new Set();
+    for (const historyDocument of documents) {
+      const record = historyDocument.data();
+      if (record.fileType !== "purchase-history") continue;
+      const chunks = await historyDocument.ref.collection("purchaseIdChunks").get();
+      const ids = [record, ...chunks.docs.map((chunk) => chunk.data())]
+        .flatMap((data) => (Array.isArray(data.purchaseIds) ? data.purchaseIds : []));
+      if (ids.length === 0) listedNames.add(String(record.fileName ?? ""));
+      for (const id of ids) linkedIds.add(String(id));
+    }
+    if (documents !== latestHistoryDocuments) return; // มีการโหลดรอบใหม่แล้ว ให้รอบใหม่วาดแทน
+
+    orphanGroups = groupOrphanPurchases(purchaseHistory, linkedIds, listedNames);
+    importHistoryBody.querySelectorAll("[data-orphan-row]").forEach((row) => row.remove());
+    if (orphanGroups.length === 0) return;
+    importHistoryBody.querySelector("tr:not([data-orphan-row]) > .empty-row")?.parentElement.remove();
+    orphanGroups.forEach((group, index) => {
+      const row = document.createElement("tr");
+      row.dataset.orphanRow = "";
+      const name = group.fileName || "ไม่ทราบไฟล์ต้นทาง (รวมรายการที่กรอกเอง)";
+      for (const text of [name, `ประวัติการซื้อขาย ${group.ids.length.toLocaleString("th-TH")} รายการ`, "—"]) {
+        const cell = document.createElement("td");
+        cell.textContent = text;
+        row.append(cell);
+      }
+      const actionCell = document.createElement("td");
+      const deleteButton = document.createElement("button");
+      deleteButton.className = "remove-button";
+      deleteButton.type = "button";
+      deleteButton.dataset.deleteOrphan = String(index);
+      deleteButton.textContent = "ลบไฟล์";
+      deleteButton.setAttribute("aria-label", `ลบไฟล์ ${name}`);
+      actionCell.append(deleteButton);
+      row.append(actionCell);
+      importHistoryBody.append(row);
+    });
+  } catch (error) {
+    waitingCell.textContent = "ตรวจประวัติการซื้อไม่สำเร็จ";
+    setGlobalStatus(`ตรวจประวัติการซื้อที่ไม่มีไฟล์ไม่สำเร็จ: ${firebaseErrorDetails(error)}`, true);
+  }
+}
+
+function openDeleteOrphanDialog(group) {
+  pendingDeleteImport = { orphanIds: group.ids };
+  deleteImportFileName.textContent = group.fileName || "ไม่ทราบไฟล์ต้นทาง";
+  deleteImportSummary.replaceChildren();
+  const intro = document.createElement("p");
+  intro.textContent = `จะลบประวัติการซื้อ ${group.ids.length.toLocaleString("th-TH")} รายการใน Firestore และไม่สามารถย้อนกลับได้ (ไม่ลบรายชื่อลูกค้า)`;
+  deleteImportSummary.append(intro);
+  if (!group.fileName) {
+    const warn = document.createElement("p");
+    warn.className = "delete-import-warn";
+    warn.textContent = "กลุ่มนี้รวมรายการที่กรอกเอง และรายการที่ไม่มีหมายเหตุบอกชื่อไฟล์";
+    deleteImportSummary.append(warn);
+  }
+  deleteImportUserInput.value = "";
+  deleteImportPasswordInput.value = "";
+  deleteImportError.hidden = true;
+  deleteImportError.textContent = "";
+  deleteImportDialog.showModal();
+  deleteImportUserInput.focus();
+}
+
+async function executeDeleteOrphans(ids) {
+  setGlobalStatus("กำลังลบประวัติการซื้อ...");
+  await loadPurchaseHistory();
+  const idSet = new Set(ids);
+  const before = purchaseHistory.length;
+  setPurchaseHistory(purchaseHistory.filter((item) => !idSet.has(item.id)));
+  const removed = before - purchaseHistory.length;
+  const saved = await persistPurchaseHistory();
+  // ลบไม่ครบ (เช่น โควต้าเต็ม): อ่านจากคลาวด์ใหม่ให้หน้าจอตรงกับข้อมูลจริง
+  if (!saved) await loadPurchaseHistory({ force: true });
+  renderPurchaseHistoryPage();
+  await loadImportHistory();
+  if (saved) setGlobalStatus(`ลบประวัติการซื้อแล้ว ${removed.toLocaleString("th-TH")} รายการ`);
+  else setGlobalStatus("ลบประวัติการซื้อไม่ครบ กรุณาลองใหม่ภายหลัง", true);
+}
+
 export async function loadImportHistory() {
   setGlobalStatus("กำลังโหลดประวัติไฟล์...");
   try {
@@ -72,8 +170,10 @@ export async function loadImportHistory() {
       .collection("importHistory")
       .orderBy("uploadedAt", "desc")
       .get();
+    latestHistoryDocuments = snapshot.docs;
     renderImportHistory(snapshot.docs);
     setGlobalStatus(`แสดงประวัติ ${snapshot.size} รายการ`);
+    renderOrphanPurchases(); // ไม่ await: ตารางไฟล์แสดงก่อน แล้วค่อยต่อท้ายเมื่อประวัติการซื้อโหลดเสร็จ
   } catch (error) {
     setGlobalStatus(`โหลดประวัติไฟล์ไม่สำเร็จ: ${firebaseErrorDetails(error)}`, true);
     importHistoryBody.replaceChildren();
@@ -154,6 +254,9 @@ export async function collectLinkedImportData(record, historyId) {
   ]);
 
   let purchaseRowIds = [];
+  if (fileType === "purchase-history" || fileType === "customers") {
+    await loadPurchaseHistory(); // ประวัติการซื้ออยู่ใน Firestore ต้องโหลดก่อนจึงจะหาแถวที่ผูกกับไฟล์ได้
+  }
   if (fileType === "purchase-history") {
     purchaseRowIds = purchaseHistory
       .filter((item) => linkedPurchaseIds.size > 0
@@ -190,7 +293,7 @@ export function renderDeleteImportSummary(linked) {
   if (linked.fileType === "customers") {
     items.push(`รายชื่อลูกค้าทั้งหมดที่อยู่ในไฟล์นี้ ${linked.customerNameKeys.size} ราย (ใน Firestore และในเครื่องนี้)`);
   }
-  items.push(`รายการประวัติการซื้อที่เชื่อมโยง ${linked.purchaseRowIds.length} รายการ`);
+  items.push(`รายการประวัติการซื้อที่เชื่อมโยง ${linked.purchaseRowIds.length} รายการ (ใน Firestore)`);
   items.push("ประวัติไฟล์นำเข้า 1 รายการ");
   for (const text of items) {
     const item = document.createElement("li");
@@ -242,8 +345,8 @@ export async function openDeleteImportDialog(historyId, button) {
     deleteImportError.textContent = "";
     // ต้องยืนยันตัวตนซ้ำทุกครั้งก่อนลบ (แบบเดียวกับระบบบัญชี)
     deleteImportDialog.showModal();
-    deleteImportUserInput.focus();
-  } catch (error) {
+  deleteImportUserInput.focus();
+    } catch (error) {
     setGlobalStatus(`ตรวจสอบข้อมูลก่อนลบไม่สำเร็จ: ${firebaseErrorDetails(error)}`, true);
   } finally {
     if (button.isConnected) button.disabled = false;
@@ -266,6 +369,19 @@ export async function executeDeleteImport(historyId) {
     }
     if (linked.purchaseLinkCheckFailed) {
       throw new Error("อ่านรายการประวัติการซื้อที่เชื่อมโยงใน Firestore ไม่สำเร็จ กรุณาลองใหม่เมื่อเชื่อมต่อได้");
+    }
+
+    // ลบประวัติการซื้อใน Firestore ก่อน ถ้าไม่สำเร็จจะหยุด และยังเหลือประวัติไฟล์ไว้ให้ลบซ้ำได้
+    let removedPurchaseCount = 0;
+    if (linked.purchaseRowIds.length > 0) {
+      const purchaseIdSet = new Set(linked.purchaseRowIds);
+      const originalPurchaseHistory = purchaseHistory;
+      setPurchaseHistory(originalPurchaseHistory.filter((item) => !purchaseIdSet.has(item.id)));
+      removedPurchaseCount = originalPurchaseHistory.length - purchaseHistory.length;
+      if (!(await persistPurchaseHistory())) {
+        setPurchaseHistory(originalPurchaseHistory);
+        throw new Error("ลบประวัติการซื้อใน Firestore ไม่สำเร็จ กรุณาลองใหม่");
+      }
     }
 
     const customerRefs = linked.matchedCustomers.map((customer) =>
@@ -309,18 +425,6 @@ export async function executeDeleteImport(historyId) {
       }
     }
 
-    let removedPurchaseCount = 0;
-    if (linked.purchaseRowIds.length > 0) {
-      const purchaseIdSet = new Set(linked.purchaseRowIds);
-      const originalPurchaseHistory = purchaseHistory;
-      setPurchaseHistory(originalPurchaseHistory.filter((item) => !purchaseIdSet.has(item.id)));
-      removedPurchaseCount = originalPurchaseHistory.length - purchaseHistory.length;
-      if (!(await persistPurchaseHistory())) {
-        setPurchaseHistory(originalPurchaseHistory);
-        removedPurchaseCount = 0;
-      }
-    }
-
     renderSettings();
     renderCustomerOptions();
     renderProductOptions();
@@ -329,7 +433,7 @@ export async function executeDeleteImport(historyId) {
     const customerSummary = linked.fileType === "customers"
       ? ` ลูกค้า ${linked.customerNameKeys.size} ราย (ลบในเครื่องนี้ ${removedCustomerCount} ราย)`
       : "";
-    setGlobalStatus(`ลบไฟล์ "${linked.fileName}" และข้อมูลที่เชื่อมโยงแล้ว.${customerSummary} ประวัติการซื้อ ${linked.purchaseRowIds.length} รายการ (ลบในเครื่องนี้ ${removedPurchaseCount} รายการ)`);
+    setGlobalStatus(`ลบไฟล์ "${linked.fileName}" และข้อมูลที่เชื่อมโยงแล้ว.${customerSummary} ประวัติการซื้อ ${removedPurchaseCount} รายการ`);
   } catch (error) {
     setGlobalStatus(`ลบไฟล์และข้อมูลที่เชื่อมโยงไม่สำเร็จ: ${firebaseErrorDetails(error)}`, true);
     renderSettings();
@@ -343,7 +447,9 @@ export async function executeDeleteImport(historyId) {
 deleteImportForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!pendingDeleteImport) return;
-  const { historyId } = pendingDeleteImport;
+  const { historyId, orphanIds } = pendingDeleteImport;
+  const confirmButton = document.querySelector("#delete-import-confirm");
+  confirmButton.disabled = true; // กันกดซ้ำระหว่างรอยืนยัน
   try {
     await verifyCredentials(deleteImportUserInput.value, deleteImportPasswordInput.value);
   } catch (error) {
@@ -352,11 +458,14 @@ deleteImportForm.addEventListener("submit", async (event) => {
     deleteImportPasswordInput.value = "";
     deleteImportPasswordInput.focus();
     return;
+  } finally {
+    confirmButton.disabled = false;
   }
   if (!deleteImportDialog.open) return; // ปิดกล่องระหว่างรอตรวจสอบ = ยกเลิก
   pendingDeleteImport = null;
   deleteImportDialog.close();
-  await executeDeleteImport(historyId);
+  if (orphanIds) await executeDeleteOrphans(orphanIds);
+  else await executeDeleteImport(historyId);
 });
 
 document.querySelector("#delete-import-cancel").addEventListener("click", () => {
@@ -372,6 +481,8 @@ deleteImportDialog.addEventListener("close", () => {
 });
 
 importHistoryBody.addEventListener("click", async (event) => {
+  const orphanButton = event.target.closest("[data-delete-orphan]");
+  if (orphanButton) return openDeleteOrphanDialog(orphanGroups[Number(orphanButton.dataset.deleteOrphan)]);
   const button = event.target.closest("[data-delete-import-id]");
   if (!button) return;
   await openDeleteImportDialog(button.dataset.deleteImportId, button);

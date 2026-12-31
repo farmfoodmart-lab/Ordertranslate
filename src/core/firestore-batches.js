@@ -64,3 +64,26 @@ export function chunkPurchaseIds(ids) {
   if (current.length > 0) chunks.push(current);
   return chunks;
 }
+
+/**
+ * รันงานแบบ async พร้อมกันไม่เกิน limit งาน คืนผลตามลำดับของ items
+ * ถ้างานใดล้มเหลว จะไม่เริ่มงานใหม่ และโยนข้อผิดพลาดแรกออกมาหลังงานที่กำลังรันเสร็จ
+ */
+export async function mapWithConcurrency(items, limit, worker) {
+  const results = new Array(items.length);
+  let next = 0;
+  let failure = null;
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (failure === null && next < items.length) {
+      const index = next++;
+      try {
+        results[index] = await worker(items[index], index);
+      } catch (error) {
+        failure = { error };
+      }
+    }
+  });
+  await Promise.all(runners);
+  if (failure) throw failure.error;
+  return results;
+}

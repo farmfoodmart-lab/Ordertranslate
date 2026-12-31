@@ -44,3 +44,22 @@ export function normalizeProductComparisons(rawComparisons, fallbackProducts = [
     ? groups
     : [{ customerProduct: "", storeProducts: [""] }];
 }
+
+/**
+ * ต่อท้ายคู่เทียบด้วยสินค้าร้านที่ลูกค้าเคยซื้อและยังไม่มีในคู่เทียบ เรียงจากซื้อบ่อยสุด (สินค้าลูกค้าเว้นว่างให้เติม)
+ * @param {Array<{productName?: string}>} rows ประวัติการซื้อของลูกค้ารายเดียว
+ */
+export function addPurchasedProducts(groups, rows) {
+  const filled = groups.filter((group) =>
+    group.customerProduct.trim() || group.storeProducts.some((value) => value.trim()));
+  const known = new Set(filled.flatMap((group) => group.storeProducts.map((value) => value.trim().normalize("NFC"))));
+  const counts = new Map();
+  for (const row of rows) {
+    const name = String(row.productName ?? "").trim().normalize("NFC");
+    if (!name || name === "—" || known.has(name)) continue;
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  const added = [...counts].sort((left, right) => right[1] - left[1])
+    .map(([name]) => ({ customerProduct: "", storeProducts: [name] }));
+  return { groups: [...filled, ...added], addedCount: added.length };
+}

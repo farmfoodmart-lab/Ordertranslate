@@ -14,7 +14,25 @@ export const notificationClearButtons = document.querySelectorAll(".notification
 export const errorNotifications = [];
 export let unreadErrorCount = 0;
 
+// จำรายการแจ้งเตือนข้ามการรีเฟรช/เปิดโปรแกรมใหม่ (แบบระบบบัญชี)
+const ALERT_STORAGE_KEY = "order_translator_alerts";
+try {
+  const saved = JSON.parse(localStorage.getItem(ALERT_STORAGE_KEY));
+  errorNotifications.push(...saved.items.map((item) => ({ message: String(item.message), at: new Date(item.at) })));
+  unreadErrorCount = Number(saved.unread) || 0;
+} catch {
+  // ยังไม่เคยบันทึก หรือ localStorage ถูกปิดกั้น
+}
+function saveNotifications() {
+  try {
+    localStorage.setItem(ALERT_STORAGE_KEY, JSON.stringify({ items: errorNotifications, unread: unreadErrorCount }));
+  } catch {
+    // บันทึกไม่ได้ก็ยังแสดงในหน้านี้
+  }
+}
+
 export function renderNotifications() {
+  saveNotifications();
   const hasUnread = unreadErrorCount > 0;
   notificationBadges.forEach((badge) => {
     badge.hidden = !hasUnread;

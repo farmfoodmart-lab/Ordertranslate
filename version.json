@@ -1,6 +1,6 @@
 {
-  "version": "1.0.3",
-  "notes": "เพิ่มหน้าเข้าสู่ระบบและปุ่มออกจากระบบ",
+  "version": "1.0.4",
+  "notes": "เข้าใช้แบบ Guest ได้ โหลดเร็วขึ้น ลบประวัติการซื้อได้ และดึงสินค้าจากประวัติการซื้อ",
   "files": [
     "create-shortcut.ps1",
     "logo.ico",
@@ -21,6 +21,7 @@
     "src/main.js",
     "src/order/customers.js",
     "src/order/product-comparisons.js",
+    "src/order/orphan-purchases.js",
     "src/order/purchase-columns.js",
     "src/pages/compare-page.js",
     "src/pages/compare-product-dialog.js",

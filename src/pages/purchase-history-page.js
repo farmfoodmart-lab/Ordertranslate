@@ -3,7 +3,7 @@
  */
 import { setGlobalStatus } from "../components/notifications.js";
 import { settings } from "../core/settings-store.js";
-import { purchaseHistory, persistPurchaseHistory, setPurchaseHistory } from "../core/purchase-store.js";
+import { purchaseHistory, loadPurchaseHistory, persistPurchaseHistory, setPurchaseHistory } from "../core/purchase-store.js";
 import { formatDisplayDate, formatThaiMonth } from "../utils/date.js";
 import { parseNumberCell, formatNumberDisplay } from "../utils/format.js";
 import { customerNameKey } from "../order/customers.js";
@@ -54,14 +54,11 @@ export function syncPurchaseDatalistsAndFilter() {
   filterSelect.value = customerNames.includes(selectedValue) ? selectedValue : "";
 
   if (monthSelect) {
-    const currentDate = new Date();
-    const currentMonth = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}`;
     const monthMap = new Map();
     for (const item of purchaseHistory) {
       const match = String(item.date ?? "").match(/^(\d{4})-(\d{2})/);
       if (match) monthMap.set(match[0], match[0]);
     }
-    monthMap.set(currentMonth, currentMonth);
     const months = Array.from(monthMap.keys()).sort((left, right) => left.localeCompare(right));
     monthSelect.replaceChildren();
     const allMonthOption = document.createElement("option");
@@ -75,8 +72,9 @@ export function syncPurchaseDatalistsAndFilter() {
       monthSelect.append(option);
     }
     if (!purchaseMonthFilterInitialised) {
-      monthSelect.value = currentMonth;
-      purchaseMonthFilterInitialised = true;
+      // ครั้งแรก: เลือกเดือนล่าสุดที่มีข้อมูลจริง (ยังไม่มีข้อมูลเลย = ทุกเดือน และรอเลือกใหม่เมื่อข้อมูลโหลดเสร็จ)
+      monthSelect.value = months.length > 0 ? months[months.length - 1] : "";
+      if (months.length > 0) purchaseMonthFilterInitialised = true;
     } else {
       monthSelect.value = months.includes(selectedMonth) ? selectedMonth : "";
     }
@@ -218,6 +216,7 @@ document.querySelector("#purchase-history-form")?.addEventListener("submit", asy
     setGlobalStatus("กรุณากรอกชื่อลูกค้าและรายการสินค้า", true);
     return;
   }
+  await loadPurchaseHistory(); // รอข้อมูลจาก Firestore โหลดเสร็จก่อน ไม่ให้แถวใหม่ถูกเขียนทับ
   purchaseHistory.unshift(record);
   if (await persistPurchaseHistory()) {
     setGlobalStatus("บันทึกประวัติการซื้อของลูกค้าแล้ว");

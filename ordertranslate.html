@@ -40,6 +40,7 @@
           <p class="notification-empty">ไม่มีข้อผิดพลาด</p>
         </div>
       </div>
+      <button type="button" class="icon-btn" data-open-palette aria-label="ค้นหาเมนู"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
       <button type="button" class="icon-btn" id="theme-toggle-mobile" aria-label="สลับโหมดสว่าง/มืด"></button>
     </div>
   </div>
@@ -71,6 +72,9 @@
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
       </div>
+
+    <button type="button" class="search-trigger" data-open-palette><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>ค้นหาเมนู / คำสั่ง</span><kbd>Ctrl K</kbd></button>
+    <button type="button" class="new-entry-button" id="new-entry"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>บันทึกรายการใหม่</span></button>
 
     <nav class="nav-list" id="main-nav" aria-label="เมนูหลัก">
       <div class="nav-section">
@@ -173,6 +177,7 @@
 
       <div class="section-head">
         <h3 id="import-history-heading">ประวัติไฟล์นำเข้า</h3>
+            <label class="search-input table-tools"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" data-table-filter="#import-history-body" placeholder="ค้นหาไฟล์" aria-label="ค้นหาไฟล์"></label>
       </div>
       <div class="table-wrap">
         <table>
@@ -222,6 +227,7 @@
 
           <div class="section-head">
             <h3>รายชื่อลูกค้า</h3>
+            <label class="search-input table-tools"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" data-table-filter="#customers-body" placeholder="ค้นหาลูกค้า" aria-label="ค้นหาลูกค้า"></label>
           </div>
           <div class="table-wrap">
             <table>
@@ -266,6 +272,7 @@
 
           <div class="section-head">
             <h3>รายการสินค้า</h3>
+            <label class="search-input table-tools"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" data-table-filter="#products-body" placeholder="ค้นหาสินค้า" aria-label="ค้นหาสินค้า"></label>
           </div>
           <div class="table-wrap">
             <table>
@@ -308,6 +315,7 @@
         </div>
 
         <div class="form-actions">
+          <button class="secondary" id="open-compare-product-button" type="button">เทียบสินค้า</button>
           <button class="secondary clear-button" id="clear-button" type="button">ล้างข้อมูล</button>
         </div>
         <p class="input-error" id="input-error" role="alert" hidden></p>
@@ -450,6 +458,8 @@
       </div>
       <div class="compare-product-dialog-actions">
         <button type="button" class="compare-customer-add" id="add-customer-compare-button">+ เพิ่มสินค้าลูกค้า</button>
+        <button type="button" class="secondary" id="pull-history-products-button">ดึงจากประวัติการซื้อ</button>
+        <span id="pull-history-products-status" role="status"></span>
       </div>
     </div>
   </dialog>
@@ -463,9 +473,9 @@
         <p>ไฟล์: <strong id="delete-import-file-name">—</strong></p>
         <div class="delete-import-summary" id="delete-import-summary"></div>
         <div class="form-grid" id="delete-import-credentials" style="grid-template-columns:1fr">
-          <p>ยืนยันตัวตนด้วยบัญชีที่เข้าสู่ระบบอยู่ เพื่อลบไฟล์</p>
+          <p>กรอกชื่อผู้ใช้และรหัสผ่านสำหรับลบไฟล์</p>
           <label class="field">
-            <span class="req">อีเมลหรือชื่อผู้ใช้</span>
+            <span class="req">ชื่อผู้ใช้</span>
             <input id="delete-import-user" type="text" required maxlength="120" autocomplete="username">
           </label>
           <label class="field">

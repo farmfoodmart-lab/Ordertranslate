@@ -1,7 +1,7 @@
 /**
  * @file หน้าเข้าสู่ระบบ / สร้างบัญชีผู้ใช้ / ลืมรหัสผ่าน (แบบเดียวกับระบบบัญชี)
  *
- * เข้าสู่ระบบสำเร็จแล้วกลับไปหน้าโปรแกรม ordertranslate.html
+ * เข้าสู่ระบบสำเร็จแล้วกลับไปหน้าโปรแกรม ordertranslate.html · ปุ่ม Guest เข้าหน้าโปรแกรมโดยไม่ล็อกอิน
  */
 import { authStateReady } from "../../src/core/firebase.js";
 import {
@@ -105,6 +105,7 @@ async function handleGoogleSignIn() {
 document.getElementById("login-toggle").addEventListener("click", () => setRegisterMode(!isRegisterMode));
 document.getElementById("login-reset").addEventListener("click", handlePasswordReset);
 googleButton.addEventListener("click", handleGoogleSignIn);
+document.getElementById("login-guest").addEventListener("click", () => location.replace(APP_PAGE_URL));
 loginForm.addEventListener("submit", handleSubmit);
 
 // เปิดหน้านี้ทั้งที่ล็อกอินอยู่แล้ว: ไปหน้าโปรแกรมทันที
