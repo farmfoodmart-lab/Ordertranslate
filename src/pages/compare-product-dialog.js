@@ -270,6 +270,41 @@ async function uploadComparisons(customer) {
   }
 }
 
+// ส่งคู่สินค้าที่ยังอยู่แค่ในเครื่องนี้ขึ้นคลาวด์เอง · เติมเฉพาะลูกค้าที่คลาวด์ยังไม่มี จึงไม่ทับของใคร
+let cloudCustomersLoaded = false; // ก่อนโหลดเสร็จยังไม่รู้ว่าคลาวด์มีอะไร ห้ามส่ง
+/** ลองส่งรายละครั้งต่อการล็อกอิน: ถ้า Rules ปฏิเสธจะไม่วนส่งซ้ำ */
+const autoUploadTried = new Set();
+
+async function uploadLocalComparisons() {
+  if (!cloudCustomersLoaded || !customerDb || isReadOnly()) return;
+  const pending = settings.customers.filter((customer) =>
+    customer.id && !customer.comparisonsInCloud && !autoUploadTried.has(customer.id)
+    && Array.isArray(customer.productComparisons) && cleanComparisons(customer.productComparisons).length > 0);
+  if (pending.length === 0) return;
+  pending.forEach((customer) => autoUploadTried.add(customer.id));
+  setGlobalStatus(`กำลังส่งคู่สินค้าขึ้นคลาวด์ ${pending.length} ราย...`);
+  try {
+    for (const customer of pending) {
+      await customerDb.collection("customers").doc(customer.id)
+        .update({ productComparisons: cleanComparisons(customer.productComparisons) });
+    }
+    setGlobalStatus(`ส่งคู่สินค้าขึ้นคลาวด์แล้ว ${pending.length} ราย ทุกเครื่องเห็นได้`);
+  } catch (error) {
+    setGlobalStatus(`ส่งคู่สินค้าขึ้น Firebase ไม่สำเร็จ: ${firebaseErrorDetails(error)}`, true);
+  }
+}
+
+document.addEventListener("customers-updated", () => {
+  cloudCustomersLoaded = true;
+  uploadLocalComparisons();
+});
+if (firebaseAuth) {
+  firebaseAuth.onAuthStateChanged(() => {
+    autoUploadTried.clear();
+    uploadLocalComparisons();
+  });
+}
+
 // ปุ่ม "เทียบสินค้า" ในหน้าเปรียบเทียบคำ: เปิดกล่องเทียบสินค้าของลูกค้าที่เลือกอยู่
 document.querySelector("#open-compare-product-button").addEventListener("click", () => {
   const customer = getSelectedCustomerForComparison();
