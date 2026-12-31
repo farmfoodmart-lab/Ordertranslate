@@ -1,5 +1,5 @@
 /**
- * @file เมนู Request: Guest เสนอคู่สินค้าใหม่ผ่านแบบฟอร์มและดูประวัติที่ส่งจากเครื่องนี้ · ล็อกอินแล้วเห็นเป็นรายการ พร้อมปุ่มรับทราบ → สำเร็จ
+ * @file เมนู Request: Guest เสนอคู่สินค้าใหม่ผ่านแบบฟอร์มและดูประวัติที่ส่งจากเครื่องนี้ · ล็อกอินแล้วเห็นเป็นรายการ กดรับทราบ → ต้องดำเนินการ → สำเร็จเองเมื่อจับคู่สินค้าแล้ว
  *
  * เก็บใน Firestore collection "comparisonRequests" (ต้องมี Rules ให้ Guest สร้างได้อย่างเดียว)
  */
@@ -128,22 +128,56 @@ function isPaired(request) {
     && group.storeProducts.some((value) => value.trim()));
 }
 
-function showWarning(request) {
+/** สินค้าร้านบนคลาวด์ที่จับคู่กับสินค้าลูกค้ารายการนี้แล้ว · คำขอที่เสนอสินค้าร้านตัวใหม่ไม่นับว่าซ้ำ */
+function existingStoreProducts({ customerName, customerProduct, storeProduct }) {
+  const customer = findCustomer(customerName);
+  if (!customer?.comparisonsInCloud) return [];
+  const stores = (customer.productComparisons || [])
+    .filter((group) => customerNameKey(group.customerProduct) === customerNameKey(customerProduct))
+    .flatMap((group) => group.storeProducts || [])
+    .filter((value) => String(value).trim());
+  const isNew = storeProduct && !stores.some((value) => customerNameKey(value) === customerNameKey(storeProduct));
+  return isNew ? [] : stores;
+}
+
+function openPopup(title, name, detail, hint) {
   const popup = document.querySelector("#request-warning-dialog");
-  popup.querySelector("strong").textContent = request.customerName;
-  popup.querySelector("#request-warning-detail span").textContent = pairText(request);
-  popup.querySelector(".hint-text").textContent = findCustomer(request.customerName)
-    ? "ยังไม่ได้จับคู่สินค้าร้านกับสินค้าลูกค้ารายการนี้"
-    : "ยังไม่มีลูกค้ารายนี้ในรายชื่อ กรุณาเพิ่มในเมนูตั้งค่าลูกค้า/สินค้าก่อน";
-  // กด "ตกลง" = ไปกรอกสินค้าของลูกค้ารายนี้ · กด Esc = ปิดเฉย ๆ
+  popup.querySelector("h2").textContent = title;
+  popup.querySelector("strong").textContent = name;
+  popup.querySelector("#request-warning-detail span").textContent = detail;
+  popup.querySelector(".hint-text").textContent = hint;
   popup.returnValue = "";
+  popup.showModal();
+  return popup;
+}
+
+function showWarning(request) {
+  const popup = openPopup("กรุณาตรวจสอบ request", request.customerName, pairText(request), findCustomer(request.customerName)
+    ? "ยังไม่ได้จับคู่สินค้าร้านกับสินค้าลูกค้ารายการนี้"
+    : "ยังไม่มีลูกค้ารายนี้ในรายชื่อ กรุณาเพิ่มในเมนูตั้งค่าลูกค้า/สินค้าก่อน");
+  // กด "ตกลง" = ไปกรอกสินค้าของลูกค้ารายนี้ · กด Esc = ปิดเฉย ๆ
   popup.addEventListener("close", () => {
     const customer = findCustomer(request.customerName);
     if (popup.returnValue === "ok" && customer) {
       openCompareForRequest(customer.code, request.customerProduct, request.storeProduct);
     }
   }, { once: true });
-  popup.showModal();
+}
+
+/** คำขอที่รับทราบแล้วและจับคู่สินค้าครบ = สำเร็จทันที ไม่ต้องกดทีละรายการ */
+const completing = new Set(); // กันเขียนซ้ำระหว่างรอคลาวด์ตอบ
+function completePairedRequests() {
+  if (!isSignedIn()) return;
+  requests
+    .filter((request) => request.status === "ack" && !completing.has(request.id) && isPaired(request))
+    .forEach(async (request) => {
+      completing.add(request.id);
+      try {
+        await collection().doc(request.id).update({ status: "done" });
+      } catch (error) {
+        setGlobalStatus(`บันทึก "สำเร็จ" ไม่สำเร็จ: ${firebaseErrorDetails(error)}`, true);
+      }
+    });
 }
 
 function render() {
@@ -168,27 +202,27 @@ function render() {
       item.append(title, pair, time, status);
       return item;
     }
-    // รับทราบ = เห็นคำขอแล้ว · สำเร็จ = ดำเนินการตามคำขอแล้ว
-    const [nextStatus, label] = request.status === "ack" ? ["done", "สำเร็จ"] : ["ack", "รับทราบ"];
+    // รับทราบ = เห็นคำขอแล้ว · ต้องดำเนินการ = รอจับคู่สินค้า (กดเพื่อไปกรอก) จับคู่แล้วเป็นสำเร็จเอง
     const action = document.createElement("button");
     action.type = "button";
-    action.className = "secondary";
-    action.textContent = label;
-    action.addEventListener("click", async () => {
-      // ยังไม่ได้จับคู่สินค้า = ยังไม่สำเร็จ แจ้งเตือนและคงปุ่มไว้
-      if (nextStatus === "done" && !isPaired(request)) {
-        setGlobalStatus(`กรุณาตรวจสอบ request\n${request.customerName}\n${pairText(request)}`, true);
-        showWarning(request);
-        return;
-      }
-      action.disabled = true;
-      try {
-        await collection().doc(request.id).update({ status: nextStatus });
-      } catch (error) {
-        action.disabled = false;
-        setGlobalStatus(`บันทึก "${label}" ไม่สำเร็จ: ${firebaseErrorDetails(error)}`, true);
-      }
-    });
+    if (request.status === "ack") {
+      action.className = "request-state is-ack";
+      action.textContent = "ต้องดำเนินการ";
+      action.title = "กดเพื่อไปกรอกสินค้าของลูกค้า";
+      action.addEventListener("click", () => showWarning(request));
+    } else {
+      action.className = "secondary";
+      action.textContent = "รับทราบ";
+      action.addEventListener("click", async () => {
+        action.disabled = true;
+        try {
+          await collection().doc(request.id).update({ status: "ack" });
+        } catch (error) {
+          action.disabled = false;
+          setGlobalStatus(`บันทึก "รับทราบ" ไม่สำเร็จ: ${firebaseErrorDetails(error)}`, true);
+        }
+      });
+    }
     item.append(title, pair, time, action);
     return item;
   }));
@@ -199,6 +233,7 @@ function watchRequests(user) {
   if (unsubscribe) unsubscribe();
   unsubscribe = null;
   requests = [];
+  completing.clear();
   loadError = "";
   submenu.hidden = true;
   stopHistoryWatch();
@@ -218,6 +253,7 @@ function watchRequests(user) {
       });
       loadError = "";
       render();
+      completePairedRequests();
     }, (error) => {
       loadError = `โหลดคำขอไม่สำเร็จ: ${firebaseErrorDetails(error)}`;
       render();
@@ -290,6 +326,10 @@ customerMenu.addEventListener("mousedown", (event) => {
   form.elements.customerProduct.focus();
 });
 
+// ข้อมูลคู่สินค้าเปลี่ยน (เครื่องนี้ปิดกล่องเทียบสินค้า หรือเครื่องอื่นบันทึก) = ตรวจคำขออีกรอบ
+document.addEventListener("customers-updated", completePairedRequests);
+document.querySelector("#compare-product-dialog").addEventListener("close", completePairedRequests);
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const values = Object.fromEntries(
@@ -301,6 +341,14 @@ form.addEventListener("submit", async (event) => {
   }
   if (!customerDb) {
     showFormStatus("ส่งไม่ได้: ไม่ได้เชื่อมต่อ Firebase", true);
+    return;
+  }
+  const existing = existingStoreProducts(values);
+  if (existing.length > 0) {
+    const detail = `${values.customerProduct} → ${existing.join(", ")}`;
+    showFormStatus(`มีสินค้าอยู่แล้ว: ${detail}`, true);
+    openPopup("มีสินค้าอยู่แล้ว", values.customerName, detail,
+      "ถ้าต้องการเสนอสินค้าร้านตัวอื่นเพิ่ม ให้กรอกในช่องสินค้าร้านแล้วส่งอีกครั้ง");
     return;
   }
   submitButton.disabled = true;

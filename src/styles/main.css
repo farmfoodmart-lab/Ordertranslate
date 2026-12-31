@@ -1748,9 +1748,10 @@ button.request-button[aria-current="page"] { border-color: currentColor; font-we
 #request-list li > :not(button, .request-state) { grid-column: 1; }
 .request-list button { grid-column: 2; grid-row: 1 / span 3; align-self: center; min-height: 34px; padding: 2px 16px; font-size: 0.82rem; }
 /* ปุ่มกับคำว่าสำเร็จกว้างเท่ากัน จุดกึ่งกลางจึงตรงกันทุกแถว */
-.request-list button, #request-list .request-state.is-done { box-sizing: border-box; width: 96px; }
+.request-list button, #request-list .request-state.is-done { box-sizing: border-box; width: 112px; }
 #request-list .request-state.is-done { padding-inline: 0; font-size: 0.82rem; }
 #request-list .request-state.is-done::after { content: none; }
+#request-list button.request-state { min-height: 0; padding: 4px 0; border: 1px solid var(--warning); background: var(--warning-soft); color: var(--warning); font-size: 0.78rem; box-shadow: none; }
 .request-empty { padding: 18px 14px; color: var(--muted); font-size: 0.88rem; text-align: center; }
 /* กว้างและเว้นขอบเท่าการ์ดหน้าอื่น (ใช้ค่าจาก .card) */
 .request-form-card form { display: flex; flex-direction: column; gap: 18px; }
