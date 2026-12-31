@@ -1,10 +1,11 @@
 /**
  * @file กล่องเทียบสินค้าลูกค้ากับสินค้าร้าน
  *
- * Guest (ไม่ได้ล็อกอิน) เพิ่มคำเทียบใหม่ได้ แต่คำเทียบที่มีอยู่แล้วแก้ไขหรือลบไม่ได้
+ * Guest (ไม่ได้ล็อกอิน) อ่านได้อย่างเดียว เห็นการแก้จากเครื่องอื่นแบบเรียลไทม์
  */
 import { settings, persistSettings } from "../core/settings-store.js";
-import { firebaseAuth } from "../core/firebase.js";
+import { customerDb, firebaseAuth, firebaseErrorDetails } from "../core/firebase.js";
+import { setGlobalStatus } from "../components/notifications.js";
 import { normalizeProductComparisons, addPurchasedProducts } from "../order/product-comparisons.js";
 import { loadPurchaseHistory } from "../core/purchase-store.js";
 import { customerNameKey } from "../order/customers.js";
@@ -12,37 +13,52 @@ import { updateAutomaticComparison, getSelectedCustomerForComparison, inputError
 
 export let activeCompareCustomerCode = "";
 export let activeCompareGroups = [];
-/** จำนวนกลุ่มแรกที่ล็อกไว้ (แก้ไข/ลบไม่ได้) — ใช้กับ Guest เท่านั้น */
-let lockedGroupCount = 0;
-
-/** กลุ่มที่มีข้อมูลจริง (ไม่ใช่แถวว่าง) */
-const hasComparisonContent = (group) =>
-  Boolean(group.customerProduct.trim() || group.storeProducts.some((value) => value.trim()));
-
+let activeCompareName = "";
+/** คู่สินค้าตอนเปิดกล่อง: ไม่ได้แก้อะไร = ไม่เขียนทับของที่เครื่องอื่นอาจเพิ่งบันทึก */
+let openedComparisons = "";
 
 export function openCompareProductDialog(customerCode) {
   const customer = settings.customers.find((item) => String(item.code) === String(customerCode));
   if (!customer) return;
 
   activeCompareCustomerCode = String(customerCode);
-  document.querySelector("#pull-history-products-status").textContent = "";
+  activeCompareName = customerNameKey(customer.name);
   document.querySelector("#compare-product-dialog-title").textContent =
     `เทียบสินค้า — ${customer.name}`;
-  activeCompareGroups = normalizeProductComparisons(customer.productComparisons, settings.products);
-  lockedGroupCount = 0;
-  const isGuest = !(firebaseAuth && firebaseAuth.currentUser);
-  if (isGuest) {
-    // Guest: ล็อกคำเทียบเดิมทั้งหมด แล้วเปิดแถวว่างไว้ให้เพิ่มคำใหม่
-    activeCompareGroups = activeCompareGroups.filter(hasComparisonContent);
-    lockedGroupCount = activeCompareGroups.length;
-    activeCompareGroups.push({ customerProduct: "", storeProducts: [""] });
-  }
-  renderCompareProductTable();
+  document.querySelector("#add-customer-compare-button").hidden = isReadOnly();
+  document.querySelector("#pull-history-products-button").hidden = isReadOnly();
+  showCustomerComparisons(customer);
 
   document.querySelector("#compare-product-dialog").showModal();
-  // เปิดกล่องแล้วค่อยวางเคอร์เซอร์ที่แถวว่างของ Guest (showModal ย้ายโฟกัสไปปุ่มแรกเสมอ)
-  if (isGuest) document.querySelector(`[data-compare-side="customerProduct"][data-group-index="${lockedGroupCount}"]`)?.focus();
 }
+
+/** Guest อ่านได้อย่างเดียว · ล็อกอินแล้ว (Google หรือบัญชีรหัสผ่าน) จึงแก้ได้ */
+const isReadOnly = () => !(firebaseAuth && firebaseAuth.currentUser);
+
+function groupsForCustomer(customer) {
+  // Guest เห็นเฉพาะคู่สินค้าที่บันทึกบนคลาวด์ ไม่เติมสินค้าร้านให้เอง
+  if (isReadOnly()) return customer.comparisonsInCloud ? cleanComparisons(customer.productComparisons || []) : [];
+  return normalizeProductComparisons(customer.productComparisons, settings.products);
+}
+
+function showCustomerComparisons(customer) {
+  activeCompareGroups = groupsForCustomer(customer);
+  openedComparisons = JSON.stringify(cleanComparisons(activeCompareGroups));
+  document.querySelector("#pull-history-products-status").textContent =
+    isReadOnly() && activeCompareGroups.length === 0 ? "ยังไม่มีคู่เทียบสินค้าของลูกค้ารายนี้" : "";
+  renderCompareProductTable();
+}
+
+// เครื่องอื่นบันทึกขณะกล่องเปิดอยู่: แสดงของใหม่ทันที ยกเว้นกำลังแก้ค้างไว้
+document.addEventListener("customers-updated", () => {
+  if (!document.querySelector("#compare-product-dialog").open) return;
+  const customer = settings.customers.find((item) => customerNameKey(item.name) === activeCompareName);
+  if (!customer) return;
+  if (JSON.stringify(cleanComparisons(activeCompareGroups)) !== openedComparisons) return;
+  if (JSON.stringify(cleanComparisons(groupsForCustomer(customer))) === openedComparisons) return;
+  activeCompareCustomerCode = String(customer.code);
+  showCustomerComparisons(customer);
+});
 
 export function createCompareActionButton(className, label, text, onClick) {
   const button = document.createElement("button");
@@ -81,7 +97,7 @@ export function renderCompareProductTable(focusTarget = null) {
 
     const tbody = document.createElement("tbody");
     tbody.className = "compare-group";
-    const isLocked = groupIndex < lockedGroupCount;
+    const isLocked = isReadOnly();
 
     group.storeProducts.forEach((storeValue, storeIndex) => {
       const row = document.createElement("tr");
@@ -110,7 +126,7 @@ export function renderCompareProductTable(focusTarget = null) {
           "ลบสินค้าลูกค้า",
           "×",
           () => {
-            if (activeCompareGroups.length > Math.max(1, lockedGroupCount)) {
+            if (activeCompareGroups.length > 1) {
               activeCompareGroups.splice(groupIndex, 1);
             } else {
               activeCompareGroups[0].customerProduct = "";
@@ -203,13 +219,26 @@ export function renderCompareProductTable(focusTarget = null) {
 }
 
 export function saveCompareProductDialog() {
-  if (!activeCompareCustomerCode) return;
-  const customer = settings.customers.find(
-    (item) => String(item.code) === activeCompareCustomerCode
-  );
+  if (!activeCompareCustomerCode || isReadOnly()) return;
+  // หาด้วยชื่อ: รหัสอาจเปลี่ยนเมื่อเครื่องอื่นอัปเดตรายชื่อระหว่างเปิดกล่อง
+  const customer = settings.customers.find((item) => customerNameKey(item.name) === activeCompareName);
   if (!customer) return;
 
-  customer.productComparisons = activeCompareGroups
+  const comparisons = cleanComparisons(activeCompareGroups);
+  const serialized = JSON.stringify(comparisons);
+  const changed = serialized !== openedComparisons;
+  if (changed) {
+    openedComparisons = serialized;
+    customer.productComparisons = comparisons;
+    persistSettings();
+    updateAutomaticComparison();
+  }
+  // ไม่ได้แก้และคลาวด์มีอยู่แล้ว ไม่ต้องเขียนซ้ำ · ยังไม่มีบนคลาวด์ = ส่งของในเครื่องนี้ขึ้นไป
+  if (changed || !customer.comparisonsInCloud) uploadComparisons(customer);
+}
+
+function cleanComparisons(groups) {
+  return groups
     .map((group) => ({
       customerProduct: String(group.customerProduct ?? "").trim(),
       storeProducts: (Array.isArray(group.storeProducts) ? group.storeProducts : [])
@@ -217,9 +246,28 @@ export function saveCompareProductDialog() {
         .filter(Boolean)
     }))
     .filter((group) => group.customerProduct || group.storeProducts.length > 0);
+}
 
-  persistSettings();
-  updateAutomaticComparison();
+/** ส่งคู่สินค้าขึ้น Firestore ให้เครื่องอื่นเห็น */
+async function uploadComparisons(customer) {
+  if (!customerDb || isReadOnly()) return;
+  if (!Array.isArray(customer.productComparisons)) return;
+  customer.comparisonsInCloud = true; // กันส่งซ้ำระหว่างรอคลาวด์ตอบ
+  try {
+    const collection = customerDb.collection("customers");
+    const data = { productComparisons: customer.productComparisons };
+    if (customer.id) {
+      await collection.doc(customer.id).update(data);
+    } else {
+      const reference = collection.doc();
+      customer.id = reference.id;
+      await reference.set({ ...data, code: Number(customer.code) || customer.code, name: customer.name, phone: customer.phone || "" });
+    }
+    setGlobalStatus(`บันทึกคู่สินค้าของ ${customer.name} ให้ทุกเครื่องแล้ว`);
+  } catch (error) {
+    customer.comparisonsInCloud = false; // ปิดกล่องครั้งหน้าจะส่งใหม่
+    setGlobalStatus(`ส่งคู่สินค้าขึ้น Firebase ไม่สำเร็จ: ${firebaseErrorDetails(error)}`, true);
+  }
 }
 
 // ปุ่ม "เทียบสินค้า" ในหน้าเปรียบเทียบคำ: เปิดกล่องเทียบสินค้าของลูกค้าที่เลือกอยู่
@@ -267,8 +315,7 @@ document.querySelector("#pull-history-products-button").addEventListener("click"
 });
 
 document.querySelector("#compare-product-dialog-close").addEventListener("click", () => {
-  saveCompareProductDialog();
-  document.querySelector("#compare-product-dialog").close();
+  document.querySelector("#compare-product-dialog").close(); // อีเวนต์ close เป็นตัวบันทึก
 });
 
 document.querySelector("#compare-product-dialog").addEventListener("close", () => {

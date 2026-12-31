@@ -6,7 +6,7 @@ import { customerDb, firebaseInitError, firebaseErrorDetails } from "../core/fir
 import { settings, persistSettings } from "../core/settings-store.js";
 import { customerNameKey, compareCustomerCodes } from "../order/customers.js";
 import { openCompareProductDialog } from "./compare-product-dialog.js";
-import { renderCustomerOptions } from "./compare-page.js";
+import { renderCustomerOptions, updateAutomaticComparison } from "./compare-page.js";
 
 export function formatRelatedProducts(codes) {
   if (!Array.isArray(codes)) return "";
@@ -100,7 +100,8 @@ export function mergeCloudCustomers(cloudCustomers) {
   );
   for (const customer of orderedCloudCustomers) {
     const localCustomer = localCustomersByName.get(customerNameKey(customer.name));
-    if (localCustomer && Array.isArray(localCustomer.productComparisons)) {
+    // คู่สินค้าบนคลาวด์ใหม่กว่าเสมอ ใช้ของในเครื่องเฉพาะเมื่อคลาวด์ยังไม่มี
+    if (!Array.isArray(customer.productComparisons) && localCustomer && Array.isArray(localCustomer.productComparisons)) {
       customer.productComparisons = localCustomer.productComparisons;
     }
   }
@@ -149,24 +150,36 @@ export async function loadCloudCustomers() {
     if (!customerDb) {
       throw firebaseInitError || new Error("Firebase ยังไม่พร้อมใช้งาน");
     }
-    const snapshot = await customerDb.collection("customers").get();
-    const cloudCustomers = snapshot.docs.map((document) => {
-      const data = document.data();
-      return {
-        code: String(data.code ?? document.id),
-        name: String(data.name ?? "").trim(),
-        phone: String(data.phone ?? "")
-      };
-    });
+    let firstLoad = true;
+    // ฟังการเปลี่ยนแปลงตลอด: เครื่องอื่นบันทึกแล้วเครื่องนี้เห็นทันที
+    customerDb.collection("customers").onSnapshot((snapshot) => {
+      const cloudCustomers = snapshot.docs.map((document) => {
+        const data = document.data();
+        return {
+          id: document.id,
+          code: String(data.code ?? document.id),
+          name: String(data.name ?? "").trim(),
+          phone: String(data.phone ?? ""),
+          ...(Array.isArray(data.productComparisons) ? { productComparisons: data.productComparisons, comparisonsInCloud: true } : {})
+        };
+      });
 
-    applyPillState("เชื่อมต่อ Firebase แล้ว", null);
-
-    if (mergeCloudCustomers(cloudCustomers)) {
-      setGlobalStatus(`โหลดรายชื่อลูกค้าจาก Firebase แล้ว ${cloudCustomers.length} รายการ`);
-    } else {
-      setGlobalStatus(`โหลดรายชื่อจาก Firebase แล้ว แต่บันทึกสำเนาในเบราว์เซอร์ไม่สำเร็จ`, true);
-    }
+      applyPillState("เชื่อมต่อ Firebase แล้ว", null);
+      const saved = mergeCloudCustomers(cloudCustomers);
+      updateAutomaticComparison();
+      document.dispatchEvent(new Event("customers-updated"));
+      if (!saved) {
+        setGlobalStatus(`โหลดรายชื่อจาก Firebase แล้ว แต่บันทึกสำเนาในเบราว์เซอร์ไม่สำเร็จ`, true);
+      } else if (firstLoad) {
+        setGlobalStatus(`โหลดรายชื่อลูกค้าจาก Firebase แล้ว ${cloudCustomers.length} รายการ`);
+      }
+      firstLoad = false;
+    }, showLoadError);
   } catch (error) {
+    showLoadError(error);
+  }
+
+  function showLoadError(error) {
     applyPillState("ออฟไลน์ · แสดงข้อมูลที่บันทึกไว้ในเครื่อง", "error");
     setGlobalStatus(`โหลดรายชื่อลูกค้าจาก Firebase ไม่สำเร็จ: ${firebaseErrorDetails(error)}`, true);
   }
