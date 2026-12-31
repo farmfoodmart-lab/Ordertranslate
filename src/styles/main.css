@@ -723,10 +723,6 @@ select[multiple] {
 }
 
 /* ---------- ช่องค้นหาลูกค้า (Combobox) ---------- */
-.customer-field {
-  max-width: 440px;
-}
-
 .combobox {
   position: relative;
   width: 100%;
@@ -1653,4 +1649,139 @@ kbd {
 #first-word:disabled {
   background: var(--surface-2);
   cursor: not-allowed;
+}
+
+/* ---------- เมนู Request ---------- */
+.notification-list span { white-space: pre-line; }
+.request-warning-dialog {
+  width: min(360px, calc(100vw - 32px));
+  margin: auto;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+}
+.request-warning-dialog::backdrop { background: rgba(16, 24, 32, 0.45); }
+.request-warning-dialog form { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.request-warning-dialog h2 { margin: 0; font-size: 1.1rem; }
+.request-warning-dialog p { margin: 0; overflow-wrap: anywhere; }
+#request-warning-detail {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.request-warning-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px; background: var(--warning-soft); color: var(--warning); }
+.request-warning-icon .icon { width: 26px; height: 26px; }
+.request-warning-dialog button { align-self: stretch; margin-top: 6px; }
+button.request-button { width: 100%; justify-content: flex-start; }
+button.request-button[aria-current="page"] { border-color: currentColor; font-weight: 600; }
+.request-wrap { position: relative; }
+/* ลอยทับส่วนล่างของเมนู ปุ่ม Request จึงไม่เลื่อน · ไม่เว้นช่องว่าง เมาส์จะได้เลื่อนลงมาได้ */
+.request-submenu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+.request-submenu[hidden] { display: none; }
+.request-badge {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+.request-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.request-list:empty { display: none; }
+.request-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+/* ประวัติของ Guest: แถบสถานะอยู่ชิดขวา กึ่งกลางความสูงของรายการ */
+#request-history-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
+#request-history-list li > :not(.request-state) { grid-column: 1; }
+.request-state {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: center;
+  padding: 4px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.request-state.is-ack { border-color: var(--warning); background: var(--warning-soft); color: var(--warning); }
+.request-state.is-done { border-color: var(--accent); background: var(--accent); color: var(--surface); }
+/* รายการของ admin/Google: ปุ่มรับทราบอยู่กึ่งกลางด้านขวา */
+#request-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
+#request-list li > :not(button, .request-state) { grid-column: 1; }
+.request-list button { grid-column: 2; grid-row: 1 / span 3; align-self: center; min-height: 34px; padding: 2px 16px; font-size: 0.82rem; }
+.request-empty { padding: 18px 14px; color: var(--muted); font-size: 0.88rem; text-align: center; }
+/* กว้างและเว้นขอบเท่าการ์ดหน้าอื่น (ใช้ค่าจาก .card) */
+.request-form-card form { display: flex; flex-direction: column; gap: 18px; }
+.request-form-card input { min-height: 44px; }
+.request-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  min-width: 0;
+  margin: 0;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.request-pair legend { padding: 0 6px; color: var(--muted); font-size: 0.8rem; font-weight: 600; }
+/* เลื่อนลงให้ลูกศรอยู่ระดับเดียวกับช่องกรอก */
+.request-pair-arrow { margin-top: 36px; color: var(--accent); font-size: 1.2rem; }
+.request-optional {
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-style: normal;
+}
+.request-status { margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent-text); font-size: 0.86rem; overflow-wrap: anywhere; }
+.request-status:empty { display: none; }
+.request-status.is-error { background: transparent; border: 1px solid var(--danger); color: var(--danger); }
+.request-form-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 16px; border-top: 1px solid var(--border); }
+.request-form-actions button { min-height: 42px; padding-inline: 20px; }
+.request-form-actions button[type="submit"] { display: inline-flex; align-items: center; gap: 8px; }
+.request-form-actions .icon { width: 16px; height: 16px; }
+@media (max-width: 640px) {
+  .request-form-card { padding: 16px; }
+  .request-pair { grid-template-columns: minmax(0, 1fr); }
+  .request-pair-arrow { display: none; }
+  .request-form-actions button { flex: 1; justify-content: center; }
 }

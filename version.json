@@ -1,6 +1,6 @@
 {
-  "version": "1.0.7",
-  "notes": "ส่งคู่สินค้าที่ค้างในเครื่องขึ้นคลาวด์อัตโนมัติเมื่อล็อกอิน",
+  "version": "1.0.8",
+  "notes": "เมนู Request เสนอจับคู่สินค้า พร้อมประวัติและสถานะ · ช่องชื่อลูกค้ากว้างเต็มการ์ด · แจ้ง ไม่พบสินค้า",
   "files": [
     "create-shortcut.ps1",
     "logo.ico",
@@ -10,6 +10,7 @@
     "pages/login/login.js",
     "src/components/app-shell.js",
     "src/components/app-update.js",
+    "src/components/comparison-requests.js",
     "src/components/notifications.js",
     "src/components/theme.js",
     "src/core/auth.js",

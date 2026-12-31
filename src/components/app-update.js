@@ -5,7 +5,7 @@
  */
 import { setGlobalStatus } from "./notifications.js";
 
-export const APP_VERSION = "1.0.7";
+export const APP_VERSION = "1.0.8";
 const UPDATE_REPO = "farmfoodmart-lab/Ordertranslate";
 const UPDATE_BRANCH = "main";
 const APP_ENTRY_FILE = "ordertranslate.html";

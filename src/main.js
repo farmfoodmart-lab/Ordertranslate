@@ -12,13 +12,14 @@ import { renderCustomerOptions } from "./pages/compare-page.js";
 import { renderPurchaseHistoryPage } from "./pages/purchase-history-page.js";
 import "./pages/import-page.js"; // โมดูลที่มีแค่ตัวรับอีเวนต์ ต้อง import เพื่อให้ทำงาน
 import "./components/app-update.js";
+import "./components/comparison-requests.js";
 
 document.querySelectorAll(".nav-button").forEach((button) => {
   button.addEventListener("click", () => {
     document.querySelectorAll(".page").forEach((page) => {
       page.hidden = page.id !== button.dataset.page;
     });
-    document.querySelectorAll(".nav-button").forEach((item) => {
+    document.querySelectorAll(".nav-button, .request-button").forEach((item) => {
       item.removeAttribute("aria-current");
     });
     button.setAttribute("aria-current", "page");

@@ -101,6 +101,18 @@
       </div>
     </nav>
 
+      <div class="request-wrap">
+        <button type="button" class="secondary request-button" id="request-button">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v6M9 10h6"/></svg>
+          <span>Request</span>
+          <span class="request-badge" id="request-badge" hidden>0</span>
+        </button>
+        <div class="request-submenu" id="request-submenu" hidden>
+          <button type="button" class="secondary request-button" data-request-view="form">ส่งคำขอ</button>
+          <button type="button" class="secondary request-button" data-request-view="history">ประวัติการ Request</button>
+        </div>
+      </div>
+
       <div class="sidebar-foot">
         <div class="sidebar-user">
           <span class="user-name"></span>
@@ -443,6 +455,58 @@
         </table>
       </div>
     </section>
+    <section class="page" id="request-page" hidden>
+      <div class="page-head">
+        <div>
+          <span class="eyebrow">REQUESTS</span>
+          <h2>คำขอจับคู่สินค้า</h2>
+          <p class="page-sub" id="request-page-sub">คำขอจับคู่ลูกค้ากับสินค้าที่ Guest เสนอเข้ามา</p>
+        </div>
+      </div>
+
+      <section class="card" id="request-list-card" aria-label="รายการคำขอ" hidden>
+        <ul class="request-list" id="request-list" aria-label="รายการคำขอ"></ul>
+        <p class="request-empty" id="request-empty">ยังไม่มีคำขอ</p>
+      </section>
+      <section class="card" id="request-history-card" aria-label="ประวัติการ Request" hidden>
+        <ul class="request-list" id="request-history-list" aria-label="ประวัติการ Request"></ul>
+        <p class="request-empty" id="request-history-empty">ยังไม่เคยส่งคำขอจากเครื่องนี้</p>
+      </section>
+
+      <section class="card request-form-card" id="request-form-card" aria-label="เสนอจับคู่สินค้าใหม่">
+        <form id="request-form" autocomplete="off">
+          <div class="field">
+            <label class="req" for="request-customer">ชื่อลูกค้า</label>
+            <div class="combobox">
+              <input id="request-customer" name="customerName" maxlength="100" placeholder="พิมพ์เพื่อค้นหาหรือเลือกลูกค้า" aria-controls="request-customer-menu" aria-expanded="false" required>
+              <div class="combobox-list" id="request-customer-menu" role="listbox" hidden></div>
+            </div>
+          </div>
+
+          <fieldset class="request-pair">
+            <legend>คู่สินค้าที่เสนอ</legend>
+            <label class="field"><span class="req">สินค้าลูกค้า</span>
+              <input name="customerProduct" maxlength="100" placeholder="เช่น หมูบด" required>
+              <span class="hint-text">คำที่ลูกค้าใช้เวลาสั่ง</span>
+            </label>
+            <span class="request-pair-arrow" aria-hidden="true">→</span>
+            <label class="field"><span>สินค้าร้าน <em class="request-optional">ไม่บังคับ</em></span>
+              <input name="storeProduct" maxlength="100" placeholder="เช่น หมูบดติดมัน">
+              <span class="hint-text">ชื่อสินค้าของร้าน ถ้าทราบ</span>
+            </label>
+          </fieldset>
+
+          <p class="request-status" id="request-form-status" role="status"></p>
+          <div class="request-form-actions">
+            <button type="reset" class="secondary">ล้างข้อมูล</button>
+            <button type="submit">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg>
+              ส่งคำขอ
+            </button>
+          </div>
+        </form>
+      </section>
+    </section>
   </main>
 
   <dialog class="compare-product-dialog" id="compare-product-dialog">
@@ -462,6 +526,18 @@
         <span id="pull-history-products-status" role="status"></span>
       </div>
     </div>
+  </dialog>
+
+  <dialog class="request-warning-dialog" id="request-warning-dialog" aria-labelledby="request-warning-title" aria-describedby="request-warning-detail">
+    <form method="dialog">
+      <span class="request-warning-icon" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+      </span>
+      <h2 id="request-warning-title">กรุณาตรวจสอบ request</h2>
+      <p id="request-warning-detail"><strong></strong><span></span></p>
+      <p class="hint-text">ยังไม่ได้จับคู่สินค้าร้านกับสินค้าลูกค้ารายการนี้</p>
+      <button type="submit">ตกลง</button>
+    </form>
   </dialog>
 
   <dialog class="delete-import-dialog" id="delete-import-dialog" aria-labelledby="delete-import-title">

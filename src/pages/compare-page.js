@@ -15,9 +15,11 @@ export function renderCustomerOptions() {
   renderCustomerMenu();
 }
 
-export function renderCustomerMenu() {
-  const customerInput = document.querySelector("#customer-select");
-  const menu = document.querySelector("#customer-options-menu");
+/** ใช้ร่วมกับช่องชื่อลูกค้าในหน้าส่งคำขอ: กรองตามที่พิมพ์ ลูกค้าที่ใช้บ่อยอยู่บน */
+export function renderCustomerMenu(
+  customerInput = document.querySelector("#customer-select"),
+  menu = document.querySelector("#customer-options-menu")
+) {
   const query = customerNameKey(customerInput.value);
   const usage = getCustomerUsageCounts();
   const matches = settings.customers.filter((customer) =>
@@ -102,6 +104,10 @@ export function updateAutomaticComparison() {
   const translated = translateProductText(firstText);
   secondInput.value = translated;
   lockSearchUntilCustomer();
+  // ช่องสินค้าว่าง: ยังไม่พิมพ์ = คำอธิบายช่อง · พิมพ์แล้วแปลงไม่ได้ = ไม่พบสินค้า
+  secondInput.placeholder = !firstInput.disabled && firstText.trim()
+    ? "ไม่พบสินค้า"
+    : "แสดงคำที่แปลงอัตโนมัติ";
 }
 
 /** ช่องคำค้นหาใช้ได้เมื่อชื่อลูกค้าตรงกับรายชื่อแล้วเท่านั้น */
@@ -127,7 +133,7 @@ customerSelectInput.addEventListener("change", () => {
 
 document.querySelector("#clear-button").addEventListener("click", () => {
   firstInput.value = "";
-  secondInput.value = "";
+  updateAutomaticComparison();
   inputError.hidden = true;
   focusCompareInput();
 });
