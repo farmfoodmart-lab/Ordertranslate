@@ -5,6 +5,7 @@
  */
 import { customerDb, firebaseAuth, firebaseErrorDetails, authStateReady } from "../core/firebase.js";
 import { renderCustomerMenu } from "../pages/compare-page.js";
+import { openCompareForRequest } from "../pages/compare-product-dialog.js";
 import { settings } from "../core/settings-store.js";
 import { customerNameKey } from "../order/customers.js";
 import { normalizeProductComparisons } from "../order/product-comparisons.js";
@@ -53,6 +54,10 @@ function showFormStatus(message, isError = false) {
 
 const formatTime = (date) => date.toLocaleString("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const pairText = (request) => `${request.customerProduct} → ${request.storeProduct || "(ไม่ได้ระบุสินค้าร้าน)"}`;
+
+/** ใช้เป็นรหัสเอกสาร: คำขอเดียวกันได้รหัสเดิม Guest จึงส่งซ้ำไม่ได้แม้คนละเครื่อง (Rules ไม่ให้ Guest เขียนทับ) */
+const requestKey = (request) => [request.customerName, request.customerProduct, request.storeProduct]
+  .map(customerNameKey).join("|").replaceAll("/", "∕"); // รหัสเอกสารห้ามมี "/"
 
 /** คำขอที่ส่งจากเครื่องนี้ ใหม่สุดอยู่บน */
 function readHistory() {
@@ -113,9 +118,11 @@ function watchHistory() {
   }, () => {}));
 }
 
+const findCustomer = (name) => settings.customers.find((item) => customerNameKey(item.name) === customerNameKey(name));
+
 /** มีสินค้าร้านจับคู่กับ "สินค้าลูกค้า" ของลูกค้ารายนี้แล้วหรือยัง */
 function isPaired(request) {
-  const customer = settings.customers.find((item) => customerNameKey(item.name) === customerNameKey(request.customerName));
+  const customer = findCustomer(request.customerName);
   return Boolean(customer) && normalizeProductComparisons(customer.productComparisons).some((group) =>
     customerNameKey(group.customerProduct) === customerNameKey(request.customerProduct)
     && group.storeProducts.some((value) => value.trim()));
@@ -125,6 +132,17 @@ function showWarning(request) {
   const popup = document.querySelector("#request-warning-dialog");
   popup.querySelector("strong").textContent = request.customerName;
   popup.querySelector("#request-warning-detail span").textContent = pairText(request);
+  popup.querySelector(".hint-text").textContent = findCustomer(request.customerName)
+    ? "ยังไม่ได้จับคู่สินค้าร้านกับสินค้าลูกค้ารายการนี้"
+    : "ยังไม่มีลูกค้ารายนี้ในรายชื่อ กรุณาเพิ่มในเมนูตั้งค่าลูกค้า/สินค้าก่อน";
+  // กด "ตกลง" = ไปกรอกสินค้าของลูกค้ารายนี้ · กด Esc = ปิดเฉย ๆ
+  popup.returnValue = "";
+  popup.addEventListener("close", () => {
+    const customer = findCustomer(request.customerName);
+    if (popup.returnValue === "ok" && customer) {
+      openCompareForRequest(customer.code, request.customerProduct, request.storeProduct);
+    }
+  }, { once: true });
   popup.showModal();
 }
 
@@ -288,12 +306,20 @@ form.addEventListener("submit", async (event) => {
   submitButton.disabled = true;
   showFormStatus("กำลังส่ง...");
   try {
-    const added = await collection().add({
+    const key = requestKey(values);
+    const reference = collection().doc(key);
+    // ประวัติในเครื่องครอบคลุมคำขอเก่าที่ยังใช้รหัสสุ่ม
+    if (readHistory().some((entry) => requestKey(entry) === key) || (await reference.get()).exists) {
+      submitButton.disabled = false;
+      showFormStatus("มีคำขอนี้อยู่แล้ว ไม่ต้องส่งซ้ำ", true);
+      return;
+    }
+    await reference.set({
       ...values,
       status: "new",
       createdAt: window.firebase.firestore.FieldValue.serverTimestamp()
     });
-    saveHistory({ id: added.id, ...values, at: Date.now() });
+    saveHistory({ id: key, ...values, at: Date.now() });
     form.reset();
     submitButton.disabled = false;
     showFormStatus("ส่งคำขอจับคู่สินค้าแล้ว");

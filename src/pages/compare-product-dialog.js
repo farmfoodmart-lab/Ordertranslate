@@ -32,6 +32,25 @@ export function openCompareProductDialog(customerCode) {
   document.querySelector("#compare-product-dialog").showModal();
 }
 
+/** เปิดกล่องของลูกค้าตามคำขอ เติมคู่ที่ขอไว้ให้ แล้ววางเคอร์เซอร์ที่สินค้าร้าน · ปิดกล่อง = บันทึก */
+export function openCompareForRequest(customerCode, customerProduct, storeProduct) {
+  openCompareProductDialog(customerCode);
+  if (isReadOnly()) return;
+  const key = customerNameKey(customerProduct);
+  const storeKey = customerNameKey(storeProduct);
+  let group = activeCompareGroups.find((item) => customerNameKey(item.customerProduct) === key)
+    // มีสินค้าร้านที่เสนอมาอยู่แล้วแต่ยังไม่มีคำลูกค้า: เติมในแถวเดิม ไม่สร้างซ้ำ
+    || (storeKey && activeCompareGroups.find((item) => !item.customerProduct.trim()
+      && item.storeProducts.some((value) => customerNameKey(value) === storeKey)));
+  if (!group) {
+    group = { customerProduct: "", storeProducts: [""] };
+    activeCompareGroups.unshift(group);
+  }
+  group.customerProduct = customerProduct;
+  if (storeProduct && !group.storeProducts.some((value) => value.trim())) group.storeProducts = [storeProduct];
+  renderCompareProductTable({ side: "storeProduct", groupIndex: activeCompareGroups.indexOf(group), storeIndex: 0 });
+}
+
 /** Guest อ่านได้อย่างเดียว · ล็อกอินแล้ว (Google หรือบัญชีรหัสผ่าน) จึงแก้ได้ */
 const isReadOnly = () => !(firebaseAuth && firebaseAuth.currentUser);
 

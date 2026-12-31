@@ -1739,11 +1739,18 @@ button.request-button[aria-current="page"] { border-color: currentColor; font-we
   font-weight: 600;
 }
 .request-state.is-ack { border-color: var(--warning); background: var(--warning-soft); color: var(--warning); }
-.request-state.is-done { border-color: var(--accent); background: var(--accent); color: var(--surface); }
+/* สำเร็จ: ตัวอักษรล้วน ไม่มีกรอบ จะได้ไม่เข้าใจว่าเป็นปุ่ม */
+.request-state.is-done { display: grid; justify-items: center; border-color: transparent; background: none; color: var(--accent); }
+/* กว้างเท่ากรอบ "รอดำเนินการ" คำว่าสำเร็จจึงอยู่กึ่งกลางตรงกัน */
+.request-state.is-done::after { content: "รอดำเนินการ"; height: 0; overflow: hidden; visibility: hidden; }
 /* รายการของ admin/Google: ปุ่มรับทราบอยู่กึ่งกลางด้านขวา */
 #request-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
 #request-list li > :not(button, .request-state) { grid-column: 1; }
 .request-list button { grid-column: 2; grid-row: 1 / span 3; align-self: center; min-height: 34px; padding: 2px 16px; font-size: 0.82rem; }
+/* ปุ่มกับคำว่าสำเร็จกว้างเท่ากัน จุดกึ่งกลางจึงตรงกันทุกแถว */
+.request-list button, #request-list .request-state.is-done { box-sizing: border-box; width: 96px; }
+#request-list .request-state.is-done { padding-inline: 0; font-size: 0.82rem; }
+#request-list .request-state.is-done::after { content: none; }
 .request-empty { padding: 18px 14px; color: var(--muted); font-size: 0.88rem; text-align: center; }
 /* กว้างและเว้นขอบเท่าการ์ดหน้าอื่น (ใช้ค่าจาก .card) */
 .request-form-card form { display: flex; flex-direction: column; gap: 18px; }
